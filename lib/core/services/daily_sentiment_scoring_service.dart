@@ -316,17 +316,16 @@ Return ONLY the number (e.g., "0.3" or "-0.7"), nothing else.''';
     return scores;
   }
 
+  /// The most recent day score, or null when nothing has been scored yet.
+  ///
+  /// Reads through [get30DayHistory] (ascending document-id range, which uses
+  /// only an automatic single-field index) instead of
+  /// `orderBy(FieldPath.documentId, descending: true)`. The descending form
+  /// needs a composite index Firestore does not create automatically and
+  /// failed with `failed-precondition` ("query requires an index").
   Future<double?> getLatestScore(String userId) async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(userId)
-        .collection(_scoresCollection)
-        .orderBy(FieldPath.documentId, descending: true)
-        .limit(1)
-        .get();
-    if (snapshot.docs.isEmpty) return null;
-    final score = snapshot.docs.first.data()['score'];
-    return score is num ? score.toDouble() : null;
+    final history = await get30DayHistory(userId);
+    return history.isEmpty ? null : history.last.score;
   }
 }
 

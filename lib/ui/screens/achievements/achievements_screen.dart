@@ -244,12 +244,28 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                                 }
 
                                 if (badgeSnapshot.hasError) {
-                                  return SizedBox(
+                                  // Keep the raw exception in the log; the
+                                  // card shows plain words. The previous text
+                                  // printed the Firestore error object on
+                                  // screen ("[cloud_firestore/permission-denied]
+                                  // ..."), which is unreadable for a user.
+                                  debugPrint(
+                                    'Badges carousel load failed: '
+                                    '${badgeSnapshot.error}',
+                                  );
+                                  return const SizedBox(
                                     height: 130,
                                     child: Center(
-                                      child: StyledText(
-                                        "Couldn't load badges: ${badgeSnapshot.error}",
-                                        fontSize: 13,
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                        ),
+                                        child: StyledText(
+                                          "Couldn't load your badges right "
+                                          'now. Check your connection and try '
+                                          'again.',
+                                          fontSize: 13,
+                                        ),
                                       ),
                                     ),
                                   );
@@ -488,10 +504,15 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                                 // A denied or failed read used to look exactly
                                 // like "No badges yet". Surface it instead.
                                 if (badgeSnapshot.hasError) {
-                                  return Padding(
-                                    padding: const EdgeInsets.all(16),
+                                  debugPrint(
+                                    'Badges list load failed: '
+                                    '${badgeSnapshot.error}',
+                                  );
+                                  return const Padding(
+                                    padding: EdgeInsets.all(16),
                                     child: StyledText(
-                                      "Couldn't load badges: ${badgeSnapshot.error}",
+                                      "Couldn't load your badges right now. "
+                                      'Check your connection and try again.',
                                       fontSize: 13,
                                     ),
                                   );
@@ -528,6 +549,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
             },
           ),
         )
+        
       ],
     );
   }

@@ -1,5 +1,6 @@
 
 import 'package:nlp_digitox/core/extensions/ext_date_time.dart';
+import 'package:nlp_digitox/core/utils/data_size_format.dart';
 
 extension ExtInt on int {
   /// Converts KB to MB
@@ -14,16 +15,14 @@ extension ExtInt on int {
   /// Converts Seconds to Hours
   double get inHours => this / 3600;
 
-  /// Generates data usage string from data in KBs like 356 KB, 456 MB, 2.56 GB
-  String toData() {
-    if (toInt() < 1024) {
-      return "${toInt()} KB";
-    } else if (toInt().mb >= 1024) {
-      return "${toInt().gb.toStringAsFixed(2)} GB";
-    } else {
-      return "${toInt().mb} MB";
-    }
-  }
+  /// Generates the data-usage string from a value in KBs, e.g. `45.5 MB`,
+  /// `250 MB`, `1.25 GB`.
+  ///
+  /// Delegates to [formatDataKbText] so every screen (glance card, statistics
+  /// tab, per-app tiles) follows one unit rule. Previously this had a KB/MB/GB
+  /// tier of its own that switched at 1024 MB and printed two decimals for GB,
+  /// which disagreed with both the glance card and the statistics tab.
+  String toData() => formatDataKbText(this);
 
   /// Generates progress/downfall percentage from current value and previous value
   int toDiffPercentage(int previous) {

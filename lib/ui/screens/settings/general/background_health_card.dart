@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nlp_digitox/config/design_tokens.dart';
 import 'package:nlp_digitox/core/services/method_channel_service.dart';
 import 'package:nlp_digitox/core/utils/elapsed_time_format.dart';
+import 'package:nlp_digitox/core/utils/exit_reason_format.dart';
 import 'package:nlp_digitox/models/permissions_model.dart';
 import 'package:nlp_digitox/models/tracking_health_model.dart';
 import 'package:nlp_digitox/providers/system/permissions_provider.dart';
@@ -305,7 +306,9 @@ class _BackgroundHealthCardState extends ConsumerState<BackgroundHealthCard> {
       ),
       HealthFactRow(
         label: 'How the process last ended',
-        value: exitReason ?? 'Not recorded',
+        // The raw value is Android's own string ("stop com.nlp.digitox due to
+        // installPackage…"); map it to plain words before showing it.
+        value: friendlyExitReason(exitReason),
         kind: exitKind,
       ),
       if (outageToday > Duration.zero)
