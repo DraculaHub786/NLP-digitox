@@ -62,42 +62,49 @@ class WeeklyDeviceUsageNotifier
     }
   }
 
-  /// Populates the database with app's usage history for last 10 days
+  /// Populates the database with app's usage history for last 10 days.
+  ///
+  /// The ten day windows are independent, so they are fetched concurrently.
+  /// Fetching them one at a time meant the Statistics tab sat on an empty
+  /// week for ten back-to-back platform-channel round trips before a single
+  /// day appeared.
   Future<void> _populateAppsUsageHistory() async {
     debugPrint("WeeklyDeviceUsageProvider: Starting database population with last 10 days usage");
 
     final db = DriftDbService.instance.driftDb;
-    List<AppUsageTableCompanion> weeksUsageCompanions = [];
     final initialDate = dateToday.add(1.days); /// Future today midnight (tomorrow)
 
-    for (var i = 0; i < 10; i++) {
-      final currentDay = initialDate.subtract(i.days);
+    final currentDays = List<DateTime>.generate(
+      10,
+      (i) => initialDate.subtract(i.days),
+    );
 
-      debugPrint("WeeklyDeviceUsageProvider: Fetching usage for day ${i + 1}/10: ${currentDay.subtract(1.days)}");
+    final usagesPerDay = await Future.wait(
+      currentDays.map(
+        (currentDay) =>
+            MethodChannelService.instance.fetchAppsUsageForInterval(
+          start: currentDay.subtract(1.days),
+          end: currentDay,
+        ),
+      ),
+    );
 
-      /// Fetch usages for the day
-      final usages =
-          await MethodChannelService.instance.fetchAppsUsageForInterval(
-        start: currentDay.subtract(1.days),
-        end: currentDay,
-      );
-
-      debugPrint("WeeklyDeviceUsageProvider: Fetched ${usages.length} app usages for ${currentDay.subtract(1.days)}");
+    final weeksUsageCompanions = <AppUsageTableCompanion>[];
+    for (var i = 0; i < currentDays.length; i++) {
+      final dayStart = currentDays[i].subtract(1.days);
 
       /// Map to companions
-      final usageCompanions = usages.entries
-          .map(
-            (entry) => AppUsageTableCompanion(
-              date: Value(currentDay.subtract(1.days)),
-              packageName: Value(entry.key),
-              screenTime: Value(entry.value.screenTime),
-              mobileData: Value(entry.value.mobileData),
-              wifiData: Value(entry.value.wifiData),
-            ),
-          )
-          .toList();
-
-      weeksUsageCompanions.addAll(usageCompanions);
+      for (final entry in usagesPerDay[i].entries) {
+        weeksUsageCompanions.add(
+          AppUsageTableCompanion(
+            date: Value(dayStart),
+            packageName: Value(entry.key),
+            screenTime: Value(entry.value.screenTime),
+            mobileData: Value(entry.value.mobileData),
+            wifiData: Value(entry.value.wifiData),
+          ),
+        );
+      }
     }
 
     debugPrint("WeeklyDeviceUsageProvider: Total companions to insert: ${weeksUsageCompanions.length}");

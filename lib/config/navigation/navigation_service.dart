@@ -29,8 +29,16 @@ class NavigationService {
   /// Should be called from splash screen after authentication if access is protected
   /// or Onboarding Screen after setup
   Future<void> init({required bool showChangeLogsToo}) async {
-    /// Initialize services after a delay to prevent app from lagging
-    Future.delayed(10.seconds, Initializer.initializeServicesAndSchedules);
+    /// Initialize services shortly after the home screen is up.
+    ///
+    /// This used to wait 10 seconds. For all that time the app had no sync,
+    /// schedule rebuild or health check running, so the first screen sat on
+    /// stale data. The work still runs off the build/navigation path, so it
+    /// no longer blocks the frame that opened the home screen.
+    Future.delayed(
+      const Duration(milliseconds: 300),
+      Initializer.initializeServicesAndSchedules,
+    );
 
     /// Listen to changes and handle deep links when their is a valid link either on app startup
     /// or even when app is active.

@@ -57,7 +57,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       // Capture the navigator before the async gap so no BuildContext is
       // used after it (satisfies use_build_context_synchronously).
       final navigator = Navigator.of(context);
-      await Future.delayed(250.ms);
       if (!mounted) return;
       navigator.pushReplacementNamed(AppRoutes.loginPath);
       return;
@@ -136,11 +135,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     }
 
     if (mounted) setState(() {});
-    _isAccessProtected ? _authenticate() : _goToNextScreen(true);
+    _isAccessProtected ? _authenticate() : _goToNextScreen();
   }
 
-  void _goToNextScreen(bool shouldDelay) async {
-    if (shouldDelay) await Future.delayed(250.ms);
+  void _goToNextScreen() async {
     if (!mounted) return;
 
     // Onboarded + core permissions: open the app. A missing Accessibility grant
@@ -198,7 +196,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       return;
     }
 
-    _goToNextScreen(false);
+    _goToNextScreen();
   }
 
   @override
