@@ -27,8 +27,9 @@ import java.util.Calendar
  *  3. Quiet hours — the user asked not to be spoken to.
  *  4. A focus session or bedtime routine is running. DND is on *because of this
  *     app*, so posting here would contradict the product's own promise.
- *  5. No daily goal — there is no ratio to nudge about. Event triggers are the
- *     exception: earning points is worth acknowledging either way.
+ *  5. No daily goal — the goal-relative triggers have no ratio, so they are
+ *     skipped, but the goal-independent ones (morning, shorts binge, streak)
+ *     still fire.
  */
 object NudgeEngine {
     private const val TAG = "Digitox.NudgeEngine"
@@ -77,16 +78,23 @@ object NudgeEngine {
         val usage = readUsage(context, now)
         val shortsMs = SharedPrefsHelper.getSetShortsScreenTimeMs(context, null)
 
-        // Without a goal there is no ratio, so usage-driven triggers cannot fire.
-        // A forced preview still needs a number to quote, so it reads as 0 %.
-        val ratio = when {
-            config.goalSec > 0 && usage != null -> usage.totalSec.toDouble() / config.goalSec
-            forcedTrigger != null -> 0.0
-            else -> return false
-        }
+        // A daily goal gives us a ratio; without one the goal-relative triggers
+        // simply never fire (`pickTrigger` gates them on `hasGoal`) but the
+        // goal-independent ones — MORNING, SHORTS_BINGE, STREAK_MILESTONE — still
+        // do. Refusing to nudge at all when no goal was set is why the Buddy
+        // stayed silent for anyone who had not configured one.
+        val hasGoal = config.goalSec > 0 && usage != null
+        val ratio = if (hasGoal) usage!!.totalSec.toDouble() / config.goalSec else 0.0
 
         val trigger = forcedTrigger
-            ?: pickTrigger(ratio, shortsMs, hourOf(now), config.streakDays, state.firedTriggers)
+            ?: pickTrigger(
+                ratio = ratio,
+                hasGoal = hasGoal,
+                shortsMs = shortsMs,
+                hour = hourOf(now),
+                streakDays = config.streakDays,
+                fired = state.firedTriggers,
+            )
             ?: return false
 
         return post(
@@ -284,17 +292,19 @@ object NudgeEngine {
      */
     private fun pickTrigger(
         ratio: Double,
+        hasGoal: Boolean,
         shortsMs: Long,
         hour: Int,
         streakDays: Int,
         fired: Set<String>,
     ): NudgeTrigger? = listOf(
-        NudgeTrigger.USAGE_130 to (ratio >= 1.3),
-        NudgeTrigger.USAGE_100 to (ratio >= 1.0),
-        NudgeTrigger.USAGE_80 to (ratio >= 0.8),
-        NudgeTrigger.USAGE_50 to (ratio >= 0.5),
+        NudgeTrigger.USAGE_130 to (hasGoal && ratio >= 1.3),
+        NudgeTrigger.USAGE_100 to (hasGoal && ratio >= 1.0),
+        NudgeTrigger.USAGE_80 to (hasGoal && ratio >= 0.8),
+        NudgeTrigger.USAGE_50 to (hasGoal && ratio >= 0.5),
         NudgeTrigger.SHORTS_BINGE to (shortsMs >= NudgeTrigger.SHORTS_BINGE_THRESHOLD_MS),
-        NudgeTrigger.EVENING_WIN to (hour >= 20 && ratio < 1.0),
+        // "Under goal" only means something when a goal actually exists.
+        NudgeTrigger.EVENING_WIN to (hasGoal && hour >= 20 && ratio < 1.0),
         // Late in the day with a real streak and a heavy day: about to be lost.
         NudgeTrigger.STREAK_AT_RISK to (hour >= 18 && streakDays >= 2 && ratio >= 0.5),
         NudgeTrigger.STREAK_MILESTONE to (streakDays in MILESTONE_DAYS),

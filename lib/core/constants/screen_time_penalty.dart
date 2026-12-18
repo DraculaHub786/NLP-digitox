@@ -42,6 +42,17 @@ abstract final class ScreenTimePenalty {
   ///    write that is not this penalty.
   static const String dayField = 'lastScreenTimePenaltyDay';
 
+  /// Whether [day] has already been settled, given the stored [lastDay].
+  ///
+  /// **Ordered, not equality.** `yyyy-MM-dd` sorts lexicographically, and the
+  /// marker must never go backwards: a stale catch-up for an earlier day (the
+  /// one-day reconciliation running after a newer day was already penalised)
+  /// must not be charged a second time. With `lastDay == day` as the only test
+  /// the marker could be set back to the older date and the same day deducted
+  /// twice, so "settled" now means "the marker is at or past this day".
+  static bool isSettled(String? lastDay, String day) =>
+      lastDay != null && lastDay.compareTo(day) >= 0;
+
   /// The SharedPreferences key mirroring [dayField] on the device.
   ///
   /// The fast path: without it, every check would cost a Firestore read just to

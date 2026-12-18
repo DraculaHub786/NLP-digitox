@@ -58,8 +58,14 @@ android {
 
     buildTypes {
         release {
+            // `debugSymbolLevel = "full"` extracted and packaged the full
+            // native debug symbols for every .so on every release build —
+            // minutes of extra packaging work and a huge AAB, for symbols the
+            // Play upload never receives (the `debugSymbols:` line in
+            // .github/workflows/build_and_deploy.yml is commented out).
+            // "none" keeps the release build lean and fast.
             ndk {
-                debugSymbolLevel = "full"
+                debugSymbolLevel = "none"
             }
             resValue("string", "app_name", "NLP digitox")
             // Fail loudly and early instead of silently producing an

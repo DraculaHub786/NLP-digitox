@@ -114,4 +114,25 @@ void main() {
       expect(ScreenTimePenalty.points, lessThan(30));
     });
   });
+
+  group('idempotency marker ordering', () {
+    test('a day at or before the marker is already settled', () {
+      // The marker never goes backwards: a stale catch-up for an older day
+      // must not be charged again once a newer day has settled.
+      expect(ScreenTimePenalty.isSettled('2026-03-09', '2026-03-09'), isTrue);
+      expect(ScreenTimePenalty.isSettled('2026-03-10', '2026-03-09'), isTrue);
+    });
+
+    test('a day after the marker is not settled', () {
+      expect(ScreenTimePenalty.isSettled('2026-03-09', '2026-03-10'), isFalse);
+      expect(ScreenTimePenalty.isSettled(null, '2026-03-09'), isFalse);
+    });
+
+    test('the ordering agrees with the day-key format', () {
+      final earlier = ScreenTimePenaltyService.dayKeyFor(DateTime(2026, 3, 9));
+      final later = ScreenTimePenaltyService.dayKeyFor(DateTime(2026, 3, 10));
+      expect(ScreenTimePenalty.isSettled(later, earlier), isTrue);
+      expect(ScreenTimePenalty.isSettled(earlier, later), isFalse);
+    });
+  });
 }

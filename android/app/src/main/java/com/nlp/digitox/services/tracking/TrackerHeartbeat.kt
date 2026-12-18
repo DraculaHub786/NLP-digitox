@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.nlp.digitox.helpers.device.TrackingHealth
 import com.nlp.digitox.nudge.NudgeEngine
+import com.nlp.digitox.services.accessibility.AccessibilityHealer
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -96,6 +97,17 @@ class TrackerHeartbeat(private val context: Context) {
             TrackingHealth.markHeartbeat(context.applicationContext)
         } catch (e: Exception) {
             Log.w(TAG, "beat: heartbeat write failed (non-fatal)", e)
+        }
+
+        // The accessibility grant is also repaired here, not only from the
+        // ContentObserver and the 10-minute keep-alive alarm: an OEM cleaner can
+        // revoke it while the process is frozen, in which case the observer
+        // never fires. A 5-minute heartbeat bounds how long blocking can stay
+        // dead, and `healIfLost` is a no-op when the grant is healthy.
+        try {
+            AccessibilityHealer.healIfLost(context.applicationContext)
+        } catch (e: Exception) {
+            Log.w(TAG, "beat: accessibility heal failed (non-fatal)", e)
         }
 
         // The same tick drives Digitox Buddy. Deliberate co-location: the nudge

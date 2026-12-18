@@ -39,7 +39,9 @@ class NudgeBuddyNotifier extends StateNotifier<NudgeBuddySettings> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     state = NudgeBuddySettings(
-      enabled: prefs.getBool(_keyEnabled) ?? false,
+      // Buddy is on out of the box (see NudgeBuddySettings.enabled); a stored
+      // `false` is an explicit user choice and is respected.
+      enabled: prefs.getBool(_keyEnabled) ?? true,
       roastLevel:
           prefs.getInt(_keyRoastLevel) ?? NudgeBuddySettings.roastGentle,
       maxPerDay:

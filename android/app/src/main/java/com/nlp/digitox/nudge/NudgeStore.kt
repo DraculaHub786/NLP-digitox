@@ -27,7 +27,8 @@ data class NudgeLine(
 
 /** Everything the engine needs to decide *whether* and *how* to nudge. */
 data class NudgeConfig(
-    val enabled: Boolean = false,
+    /** On by default — mirrors `NudgeBuddySettings.enabled` on the Dart side. */
+    val enabled: Boolean = true,
     val roastLevel: Int = 1,
     val maxPerDay: Int = DEFAULT_MAX_PER_DAY,
     val memes: Boolean = true,
@@ -58,7 +59,7 @@ data class NudgeConfig(
         fun fromJson(raw: String): NudgeConfig = runCatching {
             val json = JSONObject(raw)
             NudgeConfig(
-                enabled = json.optBoolean("enabled", false),
+                enabled = json.optBoolean("enabled", true),
                 roastLevel = json.optInt("level", LEVEL_GENTLE)
                     .coerceIn(LEVEL_OFF, LEVEL_SAVAGE),
                 maxPerDay = json.optInt("maxPerDay", DEFAULT_MAX_PER_DAY)

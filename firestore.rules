@@ -48,8 +48,9 @@ service cloud.firestore {
     ///  1. [field] goes **down** by at most 20 in this single write;
     ///  2. the same write carries `lastScreenTimePenaltyDay`;
     ///  3. that marker is a `yyyy-MM-dd` string; and
-    ///  4. it **differs** from the stored marker, so one day cannot be
-    ///     deducted twice.
+    ///  4. it is **greater** than the stored marker (`yyyy-MM-dd` sorts
+    ///     lexicographically), so the marker is monotonic and one day cannot be
+    ///     deducted twice — including after a stale catch-up for an older day.
     ///
     /// A determined client can still invent distinct day strings and shave 20
     /// points at a time — but only ever downward, and only on its own document,
@@ -64,8 +65,13 @@ service cloud.firestore {
              is string
         && request.resource.data.get('lastScreenTimePenaltyDay', '')
              .matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        // Strictly greater, not merely different: `yyyy-MM-dd` sorts
+        // lexicographically, so this makes the marker monotonic. Without it a
+        // client could set the marker back to an older date and charge the
+        // same day twice (and the one-day catch-up genuinely tries an older
+        // date after a newer one has already been penalised).
         && request.resource.data.get('lastScreenTimePenaltyDay', '')
-             != resource.data.get('lastScreenTimePenaltyDay', '');
+             > resource.data.get('lastScreenTimePenaltyDay', '');
     }
 
     // User data access rules

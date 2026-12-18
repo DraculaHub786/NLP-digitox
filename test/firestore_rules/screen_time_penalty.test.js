@@ -227,3 +227,35 @@ test('one user cannot apply a penalty to another user', async () => {
     assert.equal((await readDoc(env, LIFETIME, ALICE)).lifetimePoints, 100);
   });
 });
+// ---------------------------------------------------------------------------
+// The marker is monotonic (regression)
+// ---------------------------------------------------------------------------
+
+test('an older day cannot be charged after a newer one has settled', async () => {
+  await withEnv(async (env) => {
+    await seededLifetime(env, ALICE, 100);
+    const alice = env.authenticatedContext(ALICE).firestore();
+    const doc = () => alice.collection(LIFETIME).doc(ALICE);
+
+    await assertSucceeds(
+      doc().set(
+        lifetimePenaltyPayload({ from: 100, drop: 20, day: '2026-03-09' }),
+        { merge: true },
+      ),
+    );
+
+    // A stale catch-up for the previous day. With only "the marker differs"
+    // this succeeded — pulling the marker back to 03-08 and charging a second
+    // 20 points for a day that had already been settled.
+    await assertFails(
+      doc().set(
+        lifetimePenaltyPayload({ from: 80, drop: 20, day: '2026-03-08' }),
+        { merge: true },
+      ),
+    );
+
+    const stored = await readDoc(env, LIFETIME, ALICE);
+    assert.equal(stored.lifetimePoints, 80);
+    assert.equal(stored.lastScreenTimePenaltyDay, '2026-03-09');
+  });
+});

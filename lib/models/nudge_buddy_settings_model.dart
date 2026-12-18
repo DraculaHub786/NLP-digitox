@@ -10,7 +10,7 @@ import 'package:flutter/foundation.dart';
 @immutable
 class NudgeBuddySettings {
   const NudgeBuddySettings({
-    this.enabled = false,
+    this.enabled = true,
     this.roastLevel = roastGentle,
     this.maxPerDay = defaultMaxPerDay,
     this.memes = true,
@@ -18,8 +18,14 @@ class NudgeBuddySettings {
     this.quietEndMin = -1,
   });
 
-  /// Off by default. A companion that starts talking to you uninvited is not a
-  /// companion — the user turns this on.
+  /// On by default.
+  ///
+  /// It used to default to off, on the theory that an uninvited companion is
+  /// not a companion. In practice that meant the funny/encouraging reminders
+  /// (and their memes) were never seen at all unless the user went looking
+  /// through Settings. Buddy is now part of the app out of the box; the
+  /// master switch below still turns it off, and quiet hours / the daily cap
+  /// keep it from becoming noise.
   final bool enabled;
 
   /// 0 off, 1 gentle, 2 playful, 3 savage. Mirrors the native constants.

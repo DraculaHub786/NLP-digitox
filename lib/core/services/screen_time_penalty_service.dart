@@ -91,8 +91,9 @@ abstract final class ScreenTimePenaltyService {
       final previousStart = todayStart.subtract(const Duration(days: 1));
       final previousKey = _keyOfDayStart(previousStart);
       final storedDay = prefs.getString(ScreenTimePenalty.prefsDayKey);
-      final previousSettled =
-          storedDay != null && storedDay.compareTo(previousKey) >= 0;
+      // Settled means "the stored marker is at or past this day", not merely
+      // equal to it — see `ScreenTimePenalty.isSettled`.
+      final previousSettled = ScreenTimePenalty.isSettled(storedDay, previousKey);
 
       if (!previousSettled) {
         final settled = await _settleDay(
@@ -110,7 +111,10 @@ abstract final class ScreenTimePenaltyService {
       // only ever be a lower bound on the finished day. That is fine: firing
       // as soon as the limit is crossed is the point, and the marker prevents
       // a second deduction when the same day is re-checked later.
-      if (prefs.getString(ScreenTimePenalty.prefsDayKey) == todayKey) {
+      if (ScreenTimePenalty.isSettled(
+        prefs.getString(ScreenTimePenalty.prefsDayKey),
+        todayKey,
+      )) {
         return PenaltyOutcome.skippedAlreadyApplied;
       }
       return _settleDay(
@@ -153,7 +157,10 @@ abstract final class ScreenTimePenaltyService {
     }
 
     final existing = prefs.getString(ScreenTimePenalty.prefsDayKey);
-    if (existing == null || dayKey.compareTo(existing) > 0) {
+    // The local marker is monotonic too: an older day settling after a newer
+    // one must not drag it backwards, or today's fast-path check would fire
+    // again.
+    if (!ScreenTimePenalty.isSettled(existing, dayKey)) {
       await prefs.setString(ScreenTimePenalty.prefsDayKey, dayKey);
     }
     debugPrint(

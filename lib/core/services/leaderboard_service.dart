@@ -810,7 +810,11 @@ class LeaderboardService {
         // no-op instead of a second deduction.
         final appliedDay =
             lifetimeSnap.data()?[ScreenTimePenalty.dayField] as String?;
-        if (appliedDay == day) return false;
+        // Ordered, not equality: the marker must never move backwards. A
+        // stale catch-up for an earlier day (the one-day reconciliation
+        // running after a newer day was already settled) would otherwise be
+        // charged a second time. See `ScreenTimePenalty.isSettled`.
+        if (ScreenTimePenalty.isSettled(appliedDay, day)) return false;
 
         final currentLifetime =
             (lifetimeSnap.data()?['lifetimePoints'] ?? 0) as int;
