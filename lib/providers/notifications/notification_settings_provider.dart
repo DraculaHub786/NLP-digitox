@@ -22,11 +22,20 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
   final _schedulerService = NotificationSchedulerService.instance;
 
   NotificationSettingsNotifier() : super(defaultNotificationSettingsModel) {
-    _init();
+    _ready = _init();
   }
 
+  /// Completes once the saved settings are loaded and the scheduler is primed.
+  ///
+  /// Every mutation awaits this. `_init` used to be fire-and-forget, so a
+  /// schedule created while it was still loading was appended to the *default*
+  /// schedule list and then silently overwritten by the DB value a moment
+  /// later: the new schedule never reached the notification scheduler, so its
+  /// alarm simply never fired.
+  late final Future<void> _ready;
+
   /// Initializes the well-being settings by loading them from the database and setting up a listener to save changes.
-  void _init() async {
+  Future<void> _init() async {
     _dao = DriftDbService.instance.driftDb.uniqueRecordsDao;
     state = await _dao.loadNotificationSettings();
     await MethodChannelService.instance.updateNotificationSettings(state);
@@ -70,6 +79,8 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
     TimeOfDayAdapter? time,
     bool? isActive,
   ]) async {
+    await _ready;
+
     final newSchedule = NotificationSchedule(
       label: scheduleName,
       time: time ?? TimeOfDayAdapter.now(),
@@ -97,6 +108,8 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
     NotificationSchedule updatedSchedule,
     int index,
   ) async {
+    await _ready;
+
     final updatedSchedules = state.schedules.toList()
       ..removeAt(index)
       ..add(updatedSchedule)
@@ -109,6 +122,8 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
   }
 
   Future<void> removeSchedule(int index) async {
+    await _ready;
+
     final updatedSchedules = state.schedules.toList()
       ..removeAt(index)
       ..sort((a, b) => a.time.compareTo(b.time));
