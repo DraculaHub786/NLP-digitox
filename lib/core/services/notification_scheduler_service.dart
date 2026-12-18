@@ -10,6 +10,7 @@ import 'package:nlp_digitox/config/navigation/navigation_service.dart';
 import 'package:nlp_digitox/core/constants/notification_channels.dart';
 import 'package:nlp_digitox/models/notification_schedule.dart';
 import 'package:nlp_digitox/core/services/leaderboard_service.dart';
+import 'package:nlp_digitox/core/utils/schedule_time_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Service to handle scheduled notification reminders
@@ -223,21 +224,13 @@ class NotificationSchedulerService {
         return;
       }
 
-      // Calculate next notification time
-      final now = tz.TZDateTime.now(tz.local);
-      var scheduledDate = tz.TZDateTime(
-        tz.local,
-        now.year,
-        now.month,
-        now.day,
-        schedule.time.hour,
-        schedule.time.minute,
+      // Next occurrence of the chosen time — see [nextDailyOccurrence] for why
+      // the minute that is already running must not roll to tomorrow.
+      final scheduledDate = nextDailyOccurrence(
+        now: tz.TZDateTime.now(tz.local),
+        hour: schedule.time.hour,
+        minute: schedule.time.minute,
       );
-
-      // If the scheduled time has passed today, schedule for tomorrow
-      if (scheduledDate.isBefore(now)) {
-        scheduledDate = scheduledDate.add(const Duration(days: 1));
-      }
 
       // The channel id, its sound and its importance all come from
       // [NotifChannels], which creates the channel explicitly in initialize().

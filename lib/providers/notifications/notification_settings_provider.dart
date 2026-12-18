@@ -1,4 +1,5 @@
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nlp_digitox/core/database/adapters/time_of_day_adapter.dart';
 import 'package:nlp_digitox/core/database/app_database.dart';
@@ -38,13 +39,12 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
   Future<void> _init() async {
     _dao = DriftDbService.instance.driftDb.uniqueRecordsDao;
     state = await _dao.loadNotificationSettings();
-    await MethodChannelService.instance.updateNotificationSettings(state);
-    
-    // Initialize scheduler and update all schedules
-    await _schedulerService.initialize();
-    await _schedulerService.updateAllSchedules(state.schedules);
 
-    /// Listen to provider and save changes to Isar database and platform service
+    /// Listen to provider and save changes to the database and platform
+    /// service. Registered BEFORE any scheduler/plugin work: those can throw
+    /// (e.g. a device that refuses notification permission), and when they did
+    /// the listener was never attached, so nothing the user changed was ever
+    /// persisted again.
     addListener(
       fireImmediately: false,
       (state) {
@@ -52,6 +52,18 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
         MethodChannelService.instance.updateNotificationSettings(state);
       },
     );
+
+    await MethodChannelService.instance.updateNotificationSettings(state);
+
+    // Initialize scheduler and update all schedules. Kept in a try/catch so a
+    // scheduler failure never leaves `_ready` failed — every mutation awaits
+    // it, and a failed `_ready` would make the schedule list unusable.
+    try {
+      await _schedulerService.initialize();
+      await _schedulerService.updateAllSchedules(state.schedules);
+    } catch (e) {
+      debugPrint('NotificationSettingsNotifier: scheduler init failed: $e');
+    }
   }
 
   /// Set recap type
