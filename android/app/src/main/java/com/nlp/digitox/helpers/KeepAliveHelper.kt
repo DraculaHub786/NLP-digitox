@@ -14,10 +14,12 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.nlp.digitox.generics.ServiceBinder
-import com.nlp.digitox.helpers.device.NotificationHelper
 import com.nlp.digitox.helpers.device.PermissionsHelper
 import com.nlp.digitox.helpers.device.TrackingHealth
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
+import com.nlp.digitox.nudge.NudgeEngine
+import com.nlp.digitox.services.accessibility.AccessibilityHealer
+import com.nlp.digitox.services.accessibility.AccessibilityLossNotifier
 import com.nlp.digitox.services.accessibility.DigitoxAccessibilityService
 import com.nlp.digitox.services.tracking.DigitoxTrackerService
 import com.nlp.digitox.services.vpn.DigitoxVpnService
@@ -71,26 +73,17 @@ object KeepAliveHelper {
     // SharedPrefs key: set to true when accessibility service is permitted but dead
     const val PREF_KEY_ACCESSIBILITY_SERVICE_PAUSED = "accessibility_service_paused"
 
-    // SharedPrefs key: set to true when Device Admin permission was previously
-    // granted but is now revoked (detected on keep-alive tick).
-    const val PREF_KEY_DEVICE_ADMIN_REVOKED = "device_admin_revoked"
-
-    // SharedPrefs key: tracks whether Device Admin was ever seen as active.
-    // Set once when admin is first detected as active; never cleared.
-    // Used to distinguish "never granted" from "was granted but revoked."
-    const val PREF_KEY_DEVICE_ADMIN_WAS_SEEN_ACTIVE = "device_admin_was_seen_active"
-
-    // SharedPrefs key: tracks whether the Accessibility grant was ever seen as
-    // active, so a later disappearance can be told apart from "never granted".
-    // Set once and never cleared, like the Device Admin flag above.
+    /**
+     * Set once the grant has been observed as active, never cleared.
+     *
+     * This is what separates "was granted and then lost" (a regression the user
+     * must hear about, and the only case [AccessibilityHealer] may repair) from
+     * "never granted" (a fresh install midway through onboarding).
+     */
     const val PREF_KEY_ACCESSIBILITY_WAS_SEEN_ACTIVE = "accessibility_was_seen_active"
 
-    // SharedPrefs key: epoch millis of the last "accessibility lost" warning, so
-    // the notification is throttled instead of firing on every tick.
-    const val PREF_KEY_ACCESSIBILITY_LOST_NOTIFIED_AT = "accessibility_lost_notified_at"
-
-    /** Minimum gap between two "accessibility lost" warnings. */
-    private const val ACCESSIBILITY_LOST_NOTIFY_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    // There is no admin-revocation bookkeeping any more: the app holds no
+    // Device Admin role, so there is nothing to revoke. See TamperProtection.
 
     /**
      * Arms (or re-arms) the periodic watchdog and the independent WorkManager
@@ -235,7 +228,7 @@ object KeepAliveHelper {
 
     /**
      * One keep-alive tick: records a heartbeat, restarts any dead core service,
-     * and checks the accessibility / device-admin state.
+     * and repairs or reports the accessibility grant.
      *
      * Shared by [KeepAliveReceiver] (the alarm chain) and [KeepAliveWorker] (the
      * WorkManager chain) so the two never drift. Callers are responsible for
@@ -250,8 +243,18 @@ object KeepAliveHelper {
             TrackingHealth.markHeartbeat(appContext)
             restartTrackerService(appContext)
             restartVpnService(appContext)
+
+            // Heal *before* monitoring: if the grant can be restored silently,
+            // the user never sees the warning at all. Only when healing is not
+            // possible does monitorAccessibilityService escalate.
+            AccessibilityHealer.healIfLost(appContext)
             monitorAccessibilityService(appContext)
-            monitorDeviceAdminRevocation(appContext)
+
+            // Evaluate Buddy here too, not only from the tracker heartbeat, so a
+            // dead or unbound tracker does not silence it. Both paths share the
+            // same guards (daily cap, 45-minute gap, quiet hours, DND), so the
+            // second call in a tick is simply a no-op.
+            NudgeEngine.evaluate(appContext)
         } catch (e: Exception) {
             Log.e(TAG, "Keep-alive tick failed", e)
         }
@@ -300,7 +303,11 @@ object KeepAliveHelper {
      */
     private fun monitorAccessibilityService(context: Context) {
         val isPermitted = PermissionsHelper.isAccessibilityServiceEnabled(context)
-        val isActive = Utils.isServiceRunning(context, DigitoxAccessibilityService::class.java)
+        // `isConnected`, not `Utils.isServiceRunning`: the ActivityManager check
+        // also reports an *unbound* instance created by a stray startService(),
+        // which would make the app think blocking was live when Android had
+        // never actually connected the service.
+        val isActive = DigitoxAccessibilityService.isConnected
 
         // Remember that the grant *was* held, so its later disappearance can
         // be told apart from "the user never granted it" — only the former
@@ -315,16 +322,16 @@ object KeepAliveHelper {
                 SharedPrefsHelper.getSetWellBeingSettingsAsJsonString(context),
             )
 
-            // ...and nudge the process back up. This does not and cannot
-            // grant the accessibility permission (only the user can); it
-            // simply starts our own service component so the process
-            // hosting it is brought back while the grant is still in place.
-            runCatching {
-                context.startService(Intent(context, DigitoxAccessibilityService::class.java))
-            }.onFailure {
-                Log.w(TAG, "Accessibility service process nudge failed (non-fatal)", it)
-            }
-
+            // Nothing else to do here, deliberately.
+            //
+            // This used to call `startService(Intent(context,
+            // DigitoxAccessibilityService::class.java))` to "nudge the process
+            // back up". That cannot work and is actively harmful: an
+            // AccessibilityService is bound by the system through
+            // BIND_ACCESSIBILITY_SERVICE, and startService() on it only creates
+            // an *unbound* instance — a zombie running our onCreate without ever
+            // being connected. The system rebinds the service itself as soon as
+            // the process is alive, so no nudge is needed.
             SharedPrefsHelper.putBoolean(
                 context,
                 PREF_KEY_ACCESSIBILITY_SERVICE_PAUSED,
@@ -345,9 +352,10 @@ object KeepAliveHelper {
                 Log.d(TAG, "Accessibility service is active again — cleared paused flag")
             }
         } else {
-            // Not permitted. If we had it, the OS (or an OEM cleaner) took it
-            // away — the one case where a warning is justified.
-            notifyAccessibilityLostIfNeeded(context)
+            // Not permitted. If we had it, something took it away — heal it if
+            // we are allowed to, otherwise tell the user immediately rather
+            // than waiting for the next six-hour window.
+            AccessibilityLossNotifier.healOrReport(context)
         }
     }
 
@@ -366,83 +374,14 @@ object KeepAliveHelper {
         }
     }
 
-    /**
-     * Warns the user that the Accessibility grant is gone, at most once per
-     * [ACCESSIBILITY_LOST_NOTIFY_INTERVAL_MS].
-     *
-     * After a force-stop this tick never runs (the process and its alarm are
-     * gone), so this only covers the OEM-kill and revocation-in-place cases; the
-     * dashboard card covers the rest.
-     */
-    private fun notifyAccessibilityLostIfNeeded(context: Context) {
-        val wasEverSeenActive = SharedPrefsHelper.getBoolean(
-            context,
-            PREF_KEY_ACCESSIBILITY_WAS_SEEN_ACTIVE,
-            false,
-        )
-        if (!wasEverSeenActive) return
-
-        val now = System.currentTimeMillis()
-        val lastNotifiedAt = SharedPrefsHelper.getLong(
-            context,
-            PREF_KEY_ACCESSIBILITY_LOST_NOTIFIED_AT,
-            0L,
-        )
-        if (now - lastNotifiedAt < ACCESSIBILITY_LOST_NOTIFY_INTERVAL_MS) return
-
-        SharedPrefsHelper.putLong(context, PREF_KEY_ACCESSIBILITY_LOST_NOTIFIED_AT, now)
-        runCatching { NotificationHelper.pushAccessibilityLostNotification(context) }
-            .onFailure {
-                Log.w(TAG, "Accessibility-lost notification failed (non-fatal)", it)
-            }
-        Log.w(TAG, "Accessibility grant has gone — warned the user")
-    }
-
-    /**
-     * Flags Device Admin that was previously granted but has since been silently
-     * revoked, so the UI can offer a one-tap re-enable.
-     */
-    private fun monitorDeviceAdminRevocation(context: Context) {
-        val isAdminActive = PermissionsHelper.getAndAskAdminPermission(context, false)
-
-        if (isAdminActive) {
-            if (!SharedPrefsHelper.getBoolean(
-                    context,
-                    PREF_KEY_DEVICE_ADMIN_WAS_SEEN_ACTIVE,
-                    false,
-                )
-            ) {
-                SharedPrefsHelper.putBoolean(
-                    context,
-                    PREF_KEY_DEVICE_ADMIN_WAS_SEEN_ACTIVE,
-                    true,
-                )
-            }
-            if (SharedPrefsHelper.getBoolean(
-                    context,
-                    PREF_KEY_DEVICE_ADMIN_REVOKED,
-                    false,
-                )
-            ) {
-                SharedPrefsHelper.putBoolean(
-                    context,
-                    PREF_KEY_DEVICE_ADMIN_REVOKED,
-                    false,
-                )
-                Log.d(TAG, "Device Admin is active again — cleared revocation flag")
-            }
-        } else {
-            val wasEverSeenActive = SharedPrefsHelper.getBoolean(
-                context,
-                PREF_KEY_DEVICE_ADMIN_WAS_SEEN_ACTIVE,
-                false,
-            )
-            if (wasEverSeenActive) {
-                SharedPrefsHelper.putBoolean(context, PREF_KEY_DEVICE_ADMIN_REVOKED, true)
-                Log.w(TAG, "Device Admin was enabled before but is now inactive — flagging revocation")
-            }
-        }
-    }
+    // Two helpers used to live here and neither survives the redesign:
+    //
+    //  - `notifyAccessibilityLostIfNeeded` warned at most once per six hours,
+    //    which is how a user could lose a whole day of blocking without being
+    //    told. Escalation now lives in AccessibilityLossNotifier and is driven
+    //    by AccessibilityGrantObserver.
+    //  - `monitorDeviceAdminRevocation` tracked a Device Admin role the app no
+    //    longer holds. See TamperProtection.
 
     /**
      * Fallback used when a background foreground-service start is refused: an

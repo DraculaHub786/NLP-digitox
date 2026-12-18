@@ -11,6 +11,7 @@ import 'package:nlp_digitox/core/services/crash_log_service.dart';
 import 'package:nlp_digitox/core/services/daily_sentiment_scoring_service.dart';
 import 'package:nlp_digitox/core/services/drift_db_service.dart';
 import 'package:nlp_digitox/core/services/method_channel_service.dart';
+import 'package:nlp_digitox/core/services/screen_time_penalty_service.dart';
 import 'package:nlp_digitox/core/utils/date_time_utils.dart';
 import 'package:nlp_digitox/initializer.dart';
 
@@ -143,6 +144,42 @@ class BgExecutorService {
 
     /// ============== Score yesterday's chats ===============
     await _scoreYesterdaysChats(dateYesterday);
+
+    /// ============== Settle yesterday's screen-time penalty ===============
+    await _applyScreenTimePenalty();
+  }
+
+  /// Applies yesterday's screen-time penalty, if the day closed over the limit.
+  ///
+  /// Runs at midnight rather than 04:00 because this alarm already exists and
+  /// costs nothing extra: `ScreenTimePenaltyService` measures the **closed**
+  /// scoring day regardless of when it is called, so firing it at midnight
+  /// simply settles the 04:00→00:00 portion, and the 00:00→04:00 tail is
+  /// picked up by the service's previous-day catch-up on the next launch.
+  ///
+  /// Wrapped like `_scoreYesterdaysChats`: the usage backup that shares this
+  /// invocation matters far more than the penalty, so no failure here — no
+  /// Firebase config, no signed-in user, no usage permission — may abort it.
+  Future<void> _applyScreenTimePenalty() async {
+    try {
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp();
+      }
+
+      final user = await _awaitSignedInUser();
+      if (user == null) {
+        debugPrint(
+          'BgExecutorService._applyScreenTimePenalty: no signed-in user in '
+          'background isolate, skipping',
+        );
+        return;
+      }
+
+      final outcome = await ScreenTimePenaltyService.evaluate();
+      debugPrint('BgExecutorService._applyScreenTimePenalty: $outcome');
+    } catch (e) {
+      debugPrint('BgExecutorService._applyScreenTimePenalty: failed - $e');
+    }
   }
 
   /// Scores the chat conversation of [day] and stores the result in Firestore.

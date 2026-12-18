@@ -2,6 +2,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:nlp_digitox/core/constants/notification_channels.dart';
 
 /// Service to handle productivity-related notifications
 class ProductivityNotificationService {
@@ -39,6 +40,18 @@ class ProductivityNotificationService {
         initSettings,
         onDidReceiveNotificationResponse: _onNotificationTapped,
       );
+
+      // Register the channels explicitly so they carry the app's own sound.
+      // This service can be initialised on its own (it is part of the
+      // background init chain), so it cannot rely on the scheduler having run
+      // first. Creating an existing channel is a no-op, so doing it in both
+      // places is safe and keeps each entry point self-sufficient.
+      final androidPlugin = _notificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>();
+      if (androidPlugin != null) {
+        await NotifChannels.ensureOn(androidPlugin);
+      }
 
       _initialized = true;
       debugPrint('ProductivityNotificationService initialized');
@@ -79,13 +92,15 @@ class ProductivityNotificationService {
       }
 
       const androidDetails = AndroidNotificationDetails(
-        'productivity_channel',
+        NotifChannels.productivity,
         'Productivity Reminders',
         channelDescription:
             'Notifications to remind you about incomplete habits and tasks',
         importance: Importance.high,
         priority: Priority.high,
         icon: '@drawable/ic_notification',
+        playSound: true,
+        sound: NotifChannels.sound,
       );
 
       const iosDetails = DarwinNotificationDetails(
@@ -127,12 +142,14 @@ class ProductivityNotificationService {
       String body = 'You\'ve completed "$habitName" for $streak days in a row! Keep it up!';
 
       const androidDetails = AndroidNotificationDetails(
-        'productivity_channel',
+        NotifChannels.productivity,
         'Productivity Reminders',
         channelDescription: 'Notifications for productivity achievements',
         importance: Importance.high,
         priority: Priority.high,
         icon: '@drawable/ic_notification',
+        playSound: true,
+        sound: NotifChannels.sound,
       );
 
       const iosDetails = DarwinNotificationDetails(
@@ -174,12 +191,14 @@ class ProductivityNotificationService {
       String body = 'You earned $points points for $category!';
 
       const androidDetails = AndroidNotificationDetails(
-        'productivity_channel',
+        NotifChannels.productivity,
         'Productivity Reminders',
         channelDescription: 'Notifications for productivity achievements',
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
         icon: '@drawable/ic_notification',
+        playSound: true,
+        sound: NotifChannels.sound,
       );
 
       const iosDetails = DarwinNotificationDetails(

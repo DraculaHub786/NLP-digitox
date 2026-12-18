@@ -381,7 +381,7 @@ abstract class AppLocalizations {
   /// No description provided for @permission_admin_info.
   ///
   /// In en, this message translates to:
-  /// **'Administrative privileges are needed only for essential operations to ensure the app works properly and remains tamper-proof.'**
+  /// **'Tamper protection is enforced by Digitox\'s own accessibility service. It needs no system administrator role, so apps that check for one no longer flag your device.'**
   String get permission_admin_info;
 
   /// No description provided for @permission_admin_snack_alert.
@@ -1407,7 +1407,7 @@ abstract class AppLocalizations {
   /// No description provided for @tamper_protection_confirmation_dialog_info.
   ///
   /// In en, this message translates to:
-  /// **'Once enabled, you won\'t be able to uninstall, force stop, or clear NLP digitox\'s data, except during the selected uninstall window. There are no workarounds.\n\nProceed at your own risk.'**
+  /// **'Once enabled, Digitox blocks the system screens used to uninstall it or switch off its accessibility service, except during the selected uninstall window.\n\nThis is a soft lock: it holds while the accessibility service is running. Uninstalling over USB (adb), Safe mode or a factory reset still bypasses it.\n\nProceed at your own risk.'**
   String get tamper_protection_confirmation_dialog_info;
 
   /// No description provided for @uninstall_window_tile_title.

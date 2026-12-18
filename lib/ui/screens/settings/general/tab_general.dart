@@ -19,6 +19,7 @@ import 'package:nlp_digitox/ui/common/styled_text.dart';
 import 'package:nlp_digitox/ui/permissions/battery_permission_tile.dart';
 import 'package:nlp_digitox/ui/screens/home/dashboard/modern_dashboard_components.dart';
 import 'package:nlp_digitox/ui/screens/settings/general/background_health_card.dart';
+import 'package:nlp_digitox/ui/screens/settings/general/nudge_buddy_card.dart';
 
 class TabGeneral extends ConsumerWidget {
   const TabGeneral({super.key});
@@ -353,7 +354,31 @@ class TabGeneral extends ConsumerWidget {
           ),
         ),
 
+        /// Digitox Buddy — the mood-aware nudge engine.
+        ///
+        /// Sits under the goal control because it is the same idea a step
+        /// further: the goal decides whether the day went well, Buddy decides
+        /// whether to say something about it.
+        12.vSliverBox,
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: ModernSectionHeader(
+              title: 'Digitox Buddy',
+              subtitle: 'Occasional nudges that read your mood',
+            ),
+          ),
+        ),
+
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: const NudgeBuddyCard(),
+          ),
+        ),
+
         /// Service
+        12.vSliverBox,
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),

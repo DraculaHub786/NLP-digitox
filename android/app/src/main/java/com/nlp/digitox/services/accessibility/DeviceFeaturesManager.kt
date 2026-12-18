@@ -1,66 +1,61 @@
 package com.nlp.digitox.services.accessibility
 
 import android.content.Context
+import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
-import com.nlp.digitox.AppConstants.SYSTEM_SETTINGS_PACKAGE
-import com.nlp.digitox.R
-import com.nlp.digitox.helpers.device.PermissionsHelper
-import com.nlp.digitox.models.Wellbeing
+import com.nlp.digitox.helpers.device.TamperProtection
+import com.nlp.digitox.helpers.storage.SharedPrefsHelper
 
+/**
+ * Enforces "device feature" blocking — currently the tamper-protection guard.
+ *
+ * This used to key off Device Admin, which is exactly what made payment apps
+ * flag the device. The enforcement now belongs entirely to [TamperGuard], which
+ * identifies the dangerous screens by their own content and window class
+ * instead of by a permission the app had to hold.
+ */
 class DeviceFeaturesManager(
     private val context: Context,
     private val blockedContentGoBack: () -> Unit,
 ) {
 
     /**
-     * Checks if a blocked feature is open and applies restrictions.
+     * Applies the tamper guard to the current screen, if tamper protection is on.
      *
-     * @param packageName The package name of the current app in focus.
-     * @param node The root `AccessibilityNodeInfo` of the current screen.
-     * @param wellbeing The user's `WellBeingSettings`.
+     * Called from the accessibility service's worker thread for events coming
+     * from any guarded package.
+     *
+     * Deliberately takes no wellbeing settings: the guard must work whether or
+     * not the user configured content blocking. See the comment in
+     * [DigitoxAccessibilityService.handleEvent].
+     *
+     * @param packageName The package that produced the event.
+     * @param node The active window's node tree.
+     * @param windowClass The event's `className`; for a window-state change this
+     *   is the Activity now in front, and is what lets the guard tell the
+     *   dangerous Settings pages apart from the safe permission pages.
      */
     fun blockFeatures(
         packageName: String,
         node: AccessibilityNodeInfo,
-        wellbeing: Wellbeing,
+        windowClass: String?,
     ) {
+        if (!TamperProtection.isEnabled(context)) return
 
-        /// Check if blocking is enabled for platforms
-        val isFeatureOpen = when (packageName) {
-            SYSTEM_SETTINGS_PACKAGE -> isSettingsTamperFeatureOpen(context, node)
-
-            else -> false
-        }
-
-        if (isFeatureOpen) {
-            blockedContentGoBack.invoke()
+        try {
+            if (TamperGuard.isProtectedScreenOpen(context, packageName, node, windowClass)) {
+                blockedContentGoBack.invoke()
+            }
+        } catch (e: Exception) {
+            // A guard that throws must not take the service down with it: the
+            // fallback is "this screen was not blocked", which is the same state
+            // the user had before tamper protection existed.
+            Log.e(TAG, "blockFeatures: tamper guard failed", e)
+            SharedPrefsHelper.insertCrashLogToPrefs(context, e)
         }
     }
 
-    companion object {
-        /**
-         * Checks if Device Settings features (Admin or Accessibility) are open for the app.
-         */
-        private fun isSettingsTamperFeatureOpen(
-            context: Context,
-            node: AccessibilityNodeInfo,
-        ): Boolean {
-            val appName: String = context.getString(R.string.app_name)
-
-            // Check for Admin section
-            val isAdminSectionOpen =
-                node.findAccessibilityNodeInfosByViewId("com.android.settings:id/admin_name")
-                    .firstOrNull()?.text == appName
-
-            // Check for Accessibility section
-            val isAccessibilitySectionOpen =
-                node.findAccessibilityNodeInfosByText(context.getString(R.string.accessibility_description))
-                    .isNotEmpty() &&
-                        node.findAccessibilityNodeInfosByText(appName)
-                            .any { it.text == appName }
-
-            return (isAdminSectionOpen || isAccessibilitySectionOpen) &&
-                    PermissionsHelper.getAndAskAdminPermission(context, false)
-        }
+    private companion object {
+        const val TAG = "Digitox.DeviceFeaturesManager"
     }
 }

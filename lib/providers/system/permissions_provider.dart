@@ -104,13 +104,9 @@ class PermissionNotifier extends StateNotifier<PermissionsModel>
           () => MethodChannelService.instance.isAccessibilityServicePaused(),
           'accessibility service paused',
         ),
-        haveAdminPermission: await _safeGetPermission(
-          () => MethodChannelService.instance.getAndAskAdminPermission(),
-          'admin',
-        ),
-        isDeviceAdminRevoked: await _safeGetPermission(
-          () => MethodChannelService.instance.isDeviceAdminRevoked(),
-          'device admin revoked',
+        haveTamperProtection: await _safeGetPermission(
+          () => MethodChannelService.instance.isTamperProtectionEnabled(),
+          'tamper protection',
         ),
         // Read last on purpose: every probe above has resolved by now, so this
         // reflects whether *any* of them threw.
@@ -220,13 +216,9 @@ class PermissionNotifier extends StateNotifier<PermissionsModel>
           () => MethodChannelService.instance.isAccessibilityServicePaused(),
           'accessibility service paused',
         ),
-        haveAdminPermission: await _safeGetPermission(
-          () => MethodChannelService.instance.getAndAskAdminPermission(),
-          'admin',
-        ),
-        isDeviceAdminRevoked: await _safeGetPermission(
-          () => MethodChannelService.instance.isDeviceAdminRevoked(),
-          'device admin revoked',
+        haveTamperProtection: await _safeGetPermission(
+          () => MethodChannelService.instance.isTamperProtectionEnabled(),
+          'tamper protection',
         ),
         // Read last: all probes above have resolved. A clean re-check clears a
         // stale failure flag left over from a bad cold start.
@@ -258,9 +250,9 @@ class PermissionNotifier extends StateNotifier<PermissionsModel>
       await askExactAlarmPermission();
       await Future.delayed(500.ms);
 
-      await askAdminPermission();
-      await Future.delayed(500.ms);
-
+      // Tamper protection is deliberately NOT part of this sweep: it is an
+      // opt-in hardening toggle that requires accessibility to be granted
+      // first, and it has no OS permission dialog to show.
       await fetchPermissionsStatus();
       debugPrint('PermissionNotifier: All critical permissions requested');
     } catch (e) {
@@ -339,42 +331,34 @@ class PermissionNotifier extends StateNotifier<PermissionsModel>
         .getAndAskNotificationAccessPermission(askPermissionToo: true);
   }
 
-  /// Requests the Admin permission and updates the internal state.
-  Future<void> askAdminPermission() async {
-    await MethodChannelService.instance
-        .getAndAskAdminPermission(askPermissionToo: true);
-  }
-
-  /// Request the device to disable admin if already enabled
-  Future<void> disableAdminPermission() async {
+  /// Switches tamper protection on.
+  ///
+  /// There is no OS permission to request: the guard is enforced by the
+  /// accessibility service that is already running, against the user's own
+  /// preference, instead of the Device Admin role that used to trip banking-app
+  /// risk checks. Callers must confirm accessibility is granted first — without
+  /// that service there is nothing to enforce the guard.
+  Future<void> enableTamperProtection() async {
     try {
-      await MethodChannelService.instance.disableDeviceAdmin();
-      await Future.delayed(500.ms);
-      state = state.copyWith(
-        haveAdminPermission: await _safeGetPermission(
-          () => MethodChannelService.instance.getAndAskAdminPermission(),
-          'admin',
-        ),
-      );
+      await MethodChannelService.instance.setTamperProtection(true);
+      if (!mounted) return;
+      state = state.copyWith(haveTamperProtection: true);
     } catch (e) {
-      debugPrint('PermissionNotifier: Error disabling admin permission: $e');
+      debugPrint('PermissionNotifier: Error enabling tamper protection: $e');
     }
   }
 
-  /// Clears the Device Admin revoked flag and updates state.
-  /// Called from the UI when user taps the re-enable nudge.
-  Future<void> clearDeviceAdminRevokedFlag() async {
+  /// Switches tamper protection off.
+  ///
+  /// The "only inside the uninstall window" rule lives in the UI; this is only
+  /// the mechanical toggle.
+  Future<void> disableTamperProtection() async {
     try {
-      await MethodChannelService.instance.clearDeviceAdminRevokedFlag();
-      state = state.copyWith(
-        isDeviceAdminRevoked: false,
-        haveAdminPermission: await _safeGetPermission(
-          () => MethodChannelService.instance.getAndAskAdminPermission(),
-          'admin',
-        ),
-      );
+      await MethodChannelService.instance.setTamperProtection(false);
+      if (!mounted) return;
+      state = state.copyWith(haveTamperProtection: false);
     } catch (e) {
-      debugPrint('PermissionNotifier: Error clearing admin revoked flag: $e');
+      debugPrint('PermissionNotifier: Error disabling tamper protection: $e');
     }
   }
 

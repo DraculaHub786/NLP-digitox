@@ -14,11 +14,13 @@ import com.nlp.digitox.helpers.KeepAliveHelper
 import com.nlp.digitox.helpers.AlarmTasksSchedulingHelper.cancelNotificationBatchTask
 import com.nlp.digitox.helpers.AlarmTasksSchedulingHelper.scheduleBedtimeRoutineTasks
 import com.nlp.digitox.helpers.AlarmTasksSchedulingHelper.scheduleNotificationBatchTask
+import com.nlp.digitox.helpers.device.BackgroundHealth
 import com.nlp.digitox.helpers.device.DeviceAppsHelper.getDeviceAppInfos
 import com.nlp.digitox.helpers.device.NewActivitiesLaunchHelper
 import com.nlp.digitox.helpers.device.NotificationHelper
 import com.nlp.digitox.helpers.device.OemKeepAlive
 import com.nlp.digitox.helpers.device.PermissionsHelper
+import com.nlp.digitox.helpers.device.TamperProtection
 import com.nlp.digitox.helpers.device.TrackingHealth
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
 import com.nlp.digitox.helpers.usages.AppsUsageHelper.getAppsUsageForInterval
@@ -28,6 +30,12 @@ import com.nlp.digitox.models.FocusSession
 import com.nlp.digitox.models.Notification
 import com.nlp.digitox.models.NotificationSettings
 import com.nlp.digitox.models.RestrictionGroup
+import com.nlp.digitox.nudge.MemeRenderer
+import com.nlp.digitox.nudge.NudgeEngine
+import com.nlp.digitox.nudge.NudgeFeedback
+import com.nlp.digitox.nudge.NudgeStore
+import com.nlp.digitox.nudge.NudgeTrigger
+import com.nlp.digitox.services.accessibility.AccessibilityHealer
 import com.nlp.digitox.services.notification.DigitoxNotificationListenerService
 import com.nlp.digitox.services.timer.EmergencyPauseService
 import com.nlp.digitox.services.timer.FocusSessionService
@@ -362,13 +370,16 @@ class FgMethodCallHandler(
                 )
             }
 
-            "getAndAskAdminPermission" -> {
-                result.success(
-                    PermissionsHelper.getAndAskAdminPermission(
-                        context,
-                        call.arguments() ?: false
-                    )
-                )
+            /// Tamper protection is a plain preference plus the accessibility
+            /// screen guard — there is no OS permission to request or revoke, so
+            /// these two calls replace the whole Device Admin surface.
+            "isTamperProtectionEnabled" -> {
+                result.success(TamperProtection.isEnabled(context))
+            }
+
+            "setTamperProtection" -> {
+                TamperProtection.setEnabled(context, call.arguments() ?: false)
+                result.success(true)
             }
 
             "getAndAskUsageAccessPermission" -> {
@@ -448,6 +459,19 @@ class FgMethodCallHandler(
                 result.success(PermissionsHelper.backgroundDiagnostics(context))
             }
 
+            /// One snapshot backing the "Keep Digitox alive" checklist: which OS
+            /// switches are actually off, whether the optional self-heal grant is
+            /// present, and whether an OEM screen exists to link to.
+            "getBackgroundHealth" -> {
+                result.success(BackgroundHealth.snapshot(context))
+            }
+
+            /// Immediate heal attempt, used by the checklist's fix button.
+            /// Returns true when the grant is present afterwards.
+            "healAccessibilityGrant" -> {
+                result.success(AccessibilityHealer.healIfLost(context))
+            }
+
             "getTrackingGaps" -> {
                 result.success(TrackingHealth.gapsJson(context))
             }
@@ -479,24 +503,8 @@ class FgMethodCallHandler(
                 result.success(true)
             }
 
-            "isDeviceAdminRevoked" -> {
-                result.success(
-                    SharedPrefsHelper.getBoolean(
-                        context,
-                        KeepAliveHelper.PREF_KEY_DEVICE_ADMIN_REVOKED,
-                        false
-                    )
-                )
-            }
-
-            "clearDeviceAdminRevokedFlag" -> {
-                SharedPrefsHelper.putBoolean(
-                    context,
-                    KeepAliveHelper.PREF_KEY_DEVICE_ADMIN_REVOKED,
-                    false
-                )
-                result.success(true)
-            }
+            // `isDeviceAdminRevoked` / `clearDeviceAdminRevokedFlag` are gone:
+            // the app holds no admin role, so there is no revocation to track.
 
             // ==============================================================================================================
             // ====================================== UTILS =================================================================
@@ -559,10 +567,7 @@ class FgMethodCallHandler(
                 result.success(true)
             }
 
-            "disableDeviceAdmin" -> {
-                NewActivitiesLaunchHelper.disableDeviceAdmin(context)
-                result.success(true)
-            }
+            // `disableDeviceAdmin` is gone with the admin role itself.
 
             "launchUrl" -> {
                 NewActivitiesLaunchHelper.launchUrl(context, call.arguments() ?: "")
@@ -571,6 +576,81 @@ class FgMethodCallHandler(
 
             "parseHostFromUrl" -> {
                 result.success(Utils.parseHostNameFromUrl(call.arguments() ?: "") ?: "")
+            }
+
+            // ==============================================================================================================
+            // ================================ DIGITOX BUDDY (nudges) ======================================================
+            // ==============================================================================================================
+            //
+            // The LLM writes a bank of lines ahead of time in Dart while the app is
+            // open; the native engine fires them later with no Flutter engine
+            // attached. These methods are the entire hand-over surface, which is why
+            // there is no "generate a nudge" call here: delivery must never need the
+            // network or a running Flutter isolate.
+
+            "saveNudgeBank" -> {
+                NudgeStore.saveBank(context, call.arguments() ?: "", System.currentTimeMillis())
+                result.success(true)
+            }
+
+            "saveNudgeConfig" -> {
+                NudgeStore.saveConfig(context, call.arguments() ?: "{}")
+                result.success(true)
+            }
+
+            /// Milliseconds since the bank was generated, or -1 when there is none.
+            "nudgeBankAgeMs" -> {
+                val generatedAt = NudgeStore.generatedAt(context)
+                result.success(
+                    if (generatedAt == null) -1L else System.currentTimeMillis() - generatedAt,
+                )
+            }
+
+            /// Template filenames actually bundled, so the prompt can only offer real ones.
+            "getMemeTemplates" -> {
+                result.success(MemeRenderer.templates(context))
+            }
+
+            /// Fires one nudge immediately — the settings screen's "send a test" button.
+            "sendTestNudge" -> {
+                result.success(
+                    NudgeEngine.evaluate(context, forcedTrigger = NudgeTrigger.MORNING),
+                )
+            }
+
+            /// Per-tone like/dismiss tallies, used to steer the next prompt.
+            "getNudgeReactions" -> {
+                result.success(NudgeFeedback.snapshotJson(context))
+            }
+
+            /// Fires a nudge for an achievement the Dart side just recorded —
+            /// points earned, a streak milestone, or a streak about to break.
+            ///
+            /// Routed through the same bank and tone rules as a scheduled nudge,
+            /// which is what replaced the three fixed-copy "productivity"
+            /// notifications with lines that match the user's day.
+            "fireNudgeEvent" -> {
+                val trigger = NudgeTrigger.fromWire(call.argument("trigger"))
+                if (trigger == null) {
+                    result.success(false)
+                } else {
+                    result.success(
+                        NudgeEngine.notifyEvent(
+                            context = context,
+                            trigger = trigger,
+                            points = call.argument<Int>("points") ?: 0,
+                            streakDays = call.argument<Int>("streakDays") ?: 0,
+                        ),
+                    )
+                }
+            }
+
+            /// Sentiment in [-1, 1] derived purely from screen usage, or null
+            /// when it cannot be derived. The Dart side blends this with mood
+            /// using the same 60/40 weights as the engine, so a single formula
+            /// runs once instead of twice.
+            "currentUsageSentiment" -> {
+                result.success(NudgeEngine.usageSentiment(context))
             }
 
             else -> result.notImplemented()

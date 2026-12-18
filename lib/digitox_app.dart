@@ -8,6 +8,7 @@ import 'package:nlp_digitox/config/app_themes.dart';
 import 'package:nlp_digitox/config/navigation/app_routes_observer.dart';
 import 'package:nlp_digitox/config/navigation/navigation_service.dart';
 import 'package:nlp_digitox/l10n/generated/app_localizations.dart';
+import 'package:nlp_digitox/providers/nudge_buddy_provider.dart';
 import 'package:nlp_digitox/providers/system/digitox_settings_provider.dart';
 import 'package:nlp_digitox/ui/common/badge_celebration_observer.dart';
 import 'package:nlp_digitox/ui/common/orientation_policy.dart';
@@ -19,6 +20,14 @@ class DigitoxApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Instantiates the Buddy notifier on first build, even if the user never
+    // opens that settings card. `NudgeBuddyNotifier` refreshes a stale message
+    // bank on load, so without this the bank would be generated once and then
+    // never again — the engine would keep serving the same jokes indefinitely.
+    // `read` (not `watch`) is deliberate: this is a one-time side effect, not a
+    // value the app shell renders.
+    ref.read(nudgeBuddyProvider.notifier);
+
     final themeMode =
         ref.watch(digitoxSettingsProvider.select((v) => v.themeMode));
 

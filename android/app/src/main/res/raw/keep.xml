@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Protects res/raw from the release resource shrinker.
+
+    `schedule_reminder_sound.wav` is referenced from Dart as the *string*
+    'schedule_reminder_sound' (RawResourceAndroidNotificationSound), which the
+    shrinker cannot see. With `isShrinkResources = true` it stripped the file
+    and Android silently fell back to the default notification sound. The
+    Kotlin side now also references it as R.raw.schedule_reminder_sound, but
+    this file keeps the guarantee independent of who references it.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/schedule_reminder_sound,@raw/*" />

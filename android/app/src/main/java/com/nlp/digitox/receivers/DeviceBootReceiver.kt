@@ -15,6 +15,7 @@ import com.nlp.digitox.generics.ServiceBinder
 import com.nlp.digitox.helpers.AlarmTasksSchedulingHelper
 import com.nlp.digitox.helpers.KeepAliveHelper
 import com.nlp.digitox.helpers.device.NotificationHelper
+import com.nlp.digitox.helpers.device.TamperProtection
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
 import com.nlp.digitox.services.tracking.DigitoxTrackerService
 import com.nlp.digitox.services.vpn.DigitoxVpnService
@@ -41,6 +42,13 @@ class DeviceBootReceiver : BroadcastReceiver() {
                 )
 
                 try {
+                    // Drop the legacy Device Admin role (keeping the tamper
+                    // flag) before anything else reads it. This runs on
+                    // MY_PACKAGE_REPLACED, so an update migrates every install
+                    // even when the user never opens the app again — and
+                    // payment apps stop seeing an active admin immediately.
+                    TamperProtection.migrateLegacyAdmin(context.applicationContext)
+
                     // Register channels before starting foreground services
                     NotificationHelper.registerNotificationChannels(context.applicationContext)
 

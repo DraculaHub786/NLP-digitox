@@ -112,7 +112,7 @@ void main() {
         haveDndPermission: false,
         haveVpnPermission: false,
         haveIgnoreOptimizationPermission: false,
-        haveAdminPermission: false,
+        haveTamperProtection: true,
       );
 
       expect(model.hasAllEssentialPermissions, isTrue);

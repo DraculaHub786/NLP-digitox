@@ -32,6 +32,19 @@
         android:name="android.permission.BIND_QUICK_SETTINGS_TILE"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Optional self-heal tier for the accessibility grant (see
+         AccessibilityHealer). Android clears an app's accessibility entry on a
+         force-stop, and this is the only permission that lets the app put it
+         back without the user touching Settings. It cannot be requested at
+         runtime — the user grants it once, e.g.
+         `adb shell pm grant com.nlp.digitox android.permission.WRITE_SECURE_SETTINGS`
+         or via Shizuku. Without the grant AccessibilityHealer.healIfLost()
+         returns false immediately and the app falls back to the instant,
+         escalating warning in AccessibilityLossNotifier. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- ____________________________________________________________________________________ -->
     <!-- ______________________ PACKAGE VISIBILITY (Android 11+) ____________________________ -->
     <!-- ____________________________________________________________________________________ -->
@@ -225,6 +238,15 @@
             android:exported="false" />
         <receiver
             android:name=".receivers.alarm.NotificationBatchReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Digitox Buddy notification actions: Like / dismiss / Snooze today.
+             exported=false on purpose — these PendingIntents carry the tone that
+             the feedback tallies are recorded against, so only our own
+             notifications may trigger them. -->
+        <receiver
+            android:name=".nudge.NudgeActionReceiver"
             android:enabled="true"
             android:exported="false" />
 

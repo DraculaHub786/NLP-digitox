@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nlp_digitox/core/services/leaderboard_service.dart';
-import 'package:nlp_digitox/core/services/productivity_notification_service.dart';
+import 'package:nlp_digitox/core/services/nudge_events.dart';
 
 /// Service to handle points earning for productivity activities
 /// Following the "How to Earn Points" rules from the leaderboard
@@ -17,7 +17,6 @@ class ProductivityPointsService {
   ProductivityPointsService._();
 
   final _leaderboardService = LeaderboardService.instance;
-  final _notificationService = ProductivityNotificationService.instance;
 
   static const int habitCompletionPoints = 30; // Complete wellbeing activities
   static const int taskCompletionPoints = 20; // Complete tasks
@@ -158,7 +157,9 @@ class ProductivityPointsService {
       await _markHabitPointsAwarded(habitId);
 
       if (showNotification) {
-        await _notificationService.sendPointsEarnedNotification(
+        // Buddy first (a generated line that matches the day), and the plain
+        // "points earned" notification only if Buddy is off or at its cap.
+        await NudgeEvents.pointsEarned(
           points: habitCompletionPoints,
           category: 'completing habit "$habitName"',
         );
@@ -197,7 +198,7 @@ class ProductivityPointsService {
       await _markTaskPointsAwarded(taskId);
 
       if (showNotification) {
-        await _notificationService.sendPointsEarnedNotification(
+        await NudgeEvents.pointsEarned(
           points: taskCompletionPoints,
           category: 'completing task "$taskTitle"',
         );
@@ -255,10 +256,19 @@ class ProductivityPointsService {
       await prefs.setInt(_lastStreakPointsDateKey, now.millisecondsSinceEpoch);
 
       if (showNotification) {
-        await _notificationService.sendPointsEarnedNotification(
-          points: dailyStreakPoints,
-          category: 'maintaining your $streak-day streak',
-        );
+        // A streak of a few days or more is its own achievement, so it gets the
+        // milestone copy when Buddy is on instead of a generic points line.
+        if (streak >= 3) {
+          await NudgeEvents.streakMilestone(
+            streakDays: streak,
+            habitName: 'your daily streak',
+          );
+        } else {
+          await NudgeEvents.pointsEarned(
+            points: dailyStreakPoints,
+            category: 'maintaining your $streak-day streak',
+          );
+        }
       }
 
       debugPrint('Awarded $dailyStreakPoints points for daily streak: $streak days');
@@ -318,7 +328,7 @@ class ProductivityPointsService {
       await prefs.setInt(_lastScreenTimePointsDateKey, now.millisecondsSinceEpoch);
 
       if (showNotification) {
-        await _notificationService.sendPointsEarnedNotification(
+        await NudgeEvents.pointsEarned(
           points: screenTimeGoalPoints,
           category: 'staying within screen time goals',
         );
@@ -372,7 +382,7 @@ class ProductivityPointsService {
       await prefs.setInt(_lastBedtimePointsDateKey, now.millisecondsSinceEpoch);
 
       if (showNotification) {
-        await _notificationService.sendPointsEarnedNotification(
+        await NudgeEvents.pointsEarned(
           points: bedtimeSchedulePoints,
           category: 'following bedtime schedule',
         );
@@ -426,7 +436,7 @@ class ProductivityPointsService {
       await prefs.setInt(_lastAppRestrictionPointsDateKey, now.millisecondsSinceEpoch);
 
       if (showNotification) {
-        await _notificationService.sendPointsEarnedNotification(
+        await NudgeEvents.pointsEarned(
           points: appRestrictionPoints,
           category: 'respecting app restrictions',
         );

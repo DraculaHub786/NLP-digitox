@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:nlp_digitox/core/constants/screen_time_penalty.dart';
 import 'package:nlp_digitox/core/services/firebase_auth_service.dart';
 import 'package:nlp_digitox/core/services/method_channel_service.dart';
 import 'package:nlp_digitox/core/services/profile_service.dart';
@@ -746,6 +747,163 @@ class LeaderboardService {
       return true;
     } catch (e) {
       debugPrint('Add points error: $e');
+      return false;
+    }
+  }
+
+  /// Deducts [ScreenTimePenalty.points] for a day over the screen-time limit.
+  ///
+  /// Fanned out, like [addPoints], to all three collections so the lifetime
+  /// total, this week's score and this month's score all reflect the day.
+  ///
+  /// ## Why this is a separate method and not `addPoints(-20, …)`
+  ///
+  /// `firestore.rules` allows points to grow and, for every ordinary write,
+  /// forbids them from shrinking. That is a real anti-cheat property: it stops
+  /// a user from writing their own total down to zero to look modest, or from
+  /// writing someone else's total down to nothing to sabotage them.
+  ///
+  /// A penalty has to be an exception, so it is deliberately narrow:
+  ///
+  ///  - the rules only accept a decrease when the same write also *changes*
+  ///    [ScreenTimePenalty.dayField] to a new `yyyy-MM-dd`, and
+  ///  - they cap the drop at [ScreenTimePenalty.points].
+  ///
+  /// That combination means a hostile client can shave 20 points once per
+  /// distinct day string it invents, which is strictly worse for them than not
+  /// cheating (their own score goes down), and can never raise a score. The
+  /// worth of the property is preserved; only the "score may never fall" half
+  /// is relaxed, which is the half the penalty needs.
+  ///
+  /// The firestore transaction also *re-reads* the day marker rather than
+  /// trusting the caller, so two devices racing on the same day cannot both
+  /// win: the second transaction sees the marker already advanced and aborts.
+  ///
+  /// @param day the local calendar day being penalised, as `yyyy-MM-dd`.
+  /// @param screenTimeSeconds the measured total, kept for the log only.
+  /// @return true when this call actually moved points.
+  Future<bool> applyScreenTimePenalty({
+    required String day,
+    required int screenTimeSeconds,
+  }) async {
+    try {
+      final userId = FirebaseAuthService.instance.userId;
+      if (userId == null) return false;
+
+      final lifetimeRef = _firestore.collection('leaderboard').doc(userId);
+      final weeklyRef = _firestore.collection('weekly_leaderboard').doc(userId);
+      final monthlyRef =
+          _firestore.collection('monthly_leaderboard').doc(userId);
+
+      final applied = await _firestore.runTransaction<bool>((transaction) async {
+        final lifetimeSnap = await transaction.get(lifetimeRef);
+        final weeklySnap = await transaction.get(weeklyRef);
+        final monthlySnap = await transaction.get(monthlyRef);
+
+        // No lifetime doc means nothing has ever been earned. Deducting would
+        // either create a doc just to hold a negative score or require the
+        // create rule to accept a negative seed; neither is wanted.
+        if (!lifetimeSnap.exists) return false;
+
+        // The authoritative idempotency check. The caller's prefs check is only
+        // a fast path — this is what makes a second device on the same day a
+        // no-op instead of a second deduction.
+        final appliedDay =
+            lifetimeSnap.data()?[ScreenTimePenalty.dayField] as String?;
+        if (appliedDay == day) return false;
+
+        final currentLifetime =
+            (lifetimeSnap.data()?['lifetimePoints'] ?? 0) as int;
+        final currentWeekly =
+            weeklySnap.exists ? (weeklySnap.data()?['points'] ?? 0) as int : 0;
+        final currentMonthly =
+            monthlySnap.exists ? (monthlySnap.data()?['points'] ?? 0) as int : 0;
+
+        // Clamp at zero. A negative score is not meaningful on a leaderboard
+        // and the weekly/monthly rules would reject one outright.
+        final lifetimeDrop = currentLifetime.clamp(0, ScreenTimePenalty.points);
+        final weeklyDrop = currentWeekly.clamp(0, ScreenTimePenalty.points);
+        final monthlyDrop = currentMonthly.clamp(0, ScreenTimePenalty.points);
+
+        if (lifetimeDrop == 0 && weeklyDrop == 0 && monthlyDrop == 0) {
+          // Nothing to take, but still record the day so the check does not
+          // run again every few minutes for the rest of it.
+          transaction.set(
+            lifetimeRef,
+            {
+              ScreenTimePenalty.dayField: day,
+              'lastUpdated': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+          return false;
+        }
+
+        final currentBreakdown = Map<String, int>.from(
+          lifetimeSnap.data()?['pointsBreakdown'] ?? <String, int>{},
+        );
+        currentBreakdown[ScreenTimePenalty.breakdownCategory] =
+            (currentBreakdown[ScreenTimePenalty.breakdownCategory] ?? 0) -
+                lifetimeDrop;
+
+        transaction.set(
+          lifetimeRef,
+          {
+            'lifetimePoints': currentLifetime - lifetimeDrop,
+            'pointsBreakdown': currentBreakdown,
+            ScreenTimePenalty.dayField: day,
+            'lastUpdated': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
+
+        // Only write a period doc that already exists: creating one here would
+        // put a user on this week's board with a score they never earned.
+        //
+        // The day marker goes on the period docs too, not just the lifetime
+        // doc, because `firestore.rules` only accepts a decrease when the same
+        // write carries a *new* marker. Marking only the lifetime doc would
+        // make both period decreases fail the rule and roll back the whole
+        // transaction.
+        if (weeklySnap.exists) {
+          transaction.set(
+            weeklyRef,
+            {
+              'points': currentWeekly - weeklyDrop,
+              ScreenTimePenalty.dayField: day,
+              'lastUpdated': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+        }
+        if (monthlySnap.exists) {
+          transaction.set(
+            monthlyRef,
+            {
+              'points': currentMonthly - monthlyDrop,
+              ScreenTimePenalty.dayField: day,
+              'lastUpdated': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+        }
+        return true;
+      });
+
+      if (applied) {
+        clearCache();
+        debugPrint(
+          'Screen-time penalty applied for $day '
+          '(${screenTimeSeconds ~/ 60} min): '
+          '-$ScreenTimePenalty.points points',
+        );
+      }
+      return applied;
+    } catch (e) {
+      // A refusal here is expected when the deployed rules predate this
+      // feature. Report it and let the caller retry on a later run rather than
+      // marking the day done.
+      debugPrint('Apply screen time penalty error: $e');
       return false;
     }
   }
