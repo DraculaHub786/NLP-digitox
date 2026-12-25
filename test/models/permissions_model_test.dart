@@ -45,7 +45,7 @@ void main() {
       // or a briefly-unbound service would send an onboarded user back to the
       // permission screen.
       const accessoryOnly = PermissionsModel(
-        haveAdminPermission: false,
+        haveTamperProtection: true,
         haveVpnPermission: false,
         haveDndPermission: false,
         haveNotificationAccessPermission: false,

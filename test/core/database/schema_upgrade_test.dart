@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nlp_digitox/core/database/app_database.dart';
@@ -100,13 +100,56 @@ void main() {
       final db = AppDatabase(NativeDatabase(file));
       addTearDown(db.close);
 
-      // `user_version` finishes at 11, so the 9 -> 10 step failing silently
+      // `user_version` finishes at 12, so the 9 -> 10 step failing silently
       // would leave `wellbeing_table` without `daily_screen_time_goal_sec` and
       // the first select below would throw.
       await db.select(db.wellbeingTable).getSingle();
       final appRows = await db.select(db.appRestrictionTable).get();
 
       expect(appRows.single.associatedDomains, isEmpty);
+    });
+  });
+
+  group('from11To12', () {
+    test('renames legacy settings table and preserves existing row', () async {
+      final file = databaseFile();
+      createLegacyDatabase(file, version: 11);
+
+      final db = AppDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+
+      final settings = await db.select(db.digitoxSettingsTable).getSingle();
+      expect(settings.username, legacySettingsUsername);
+      expect(settings.isOnboardingDone, isTrue);
+      expect(settings.appVersion, '1.3.0');
+
+      final oldTable = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'mindful_settings_table'",
+          )
+          .getSingleOrNull();
+      expect(oldTable, isNull, reason: 'legacy table must be renamed away');
+    });
+  });
+
+  group('from12To13', () {
+    test('drops use_dynamic_colors and preserves settings row', () async {
+      final file = databaseFile();
+      createLegacyDatabase(file, version: 11);
+
+      final db = AppDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+
+      // Triggers full upgrade 11 -> 12 -> 13.
+      final settings = await db.select(db.digitoxSettingsTable).getSingle();
+      expect(settings.username, legacySettingsUsername);
+
+      final columns = await db
+          .customSelect("PRAGMA table_info('nlp_digitox_settings_table')")
+          .get();
+      final colNames = columns.map((r) => r.read<String>('name')).toList();
+      expect(colNames, isNot(contains('use_dynamic_colors')));
     });
   });
 }

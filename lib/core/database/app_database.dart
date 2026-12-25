@@ -33,7 +33,6 @@ import 'package:nlp_digitox/core/enums/session_type.dart';
 import 'package:nlp_digitox/core/enums/session_state.dart';
 import 'package:nlp_digitox/config/app_constants.dart';
 import 'package:nlp_digitox/core/enums/platform_features.dart';
-import 'package:nlp_digitox/core/utils/default_models_utils.dart';
 import 'package:nlp_digitox/models/notification_schedule.dart';
 import 'migrations/migrations.dart';
 
@@ -73,7 +72,7 @@ class AppDatabase extends _$AppDatabase {
   //
   // STEP 6 => Add migration steps to migration strategy by create new file in migrations folder. See previous migrations for help
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 13;
 
   // Always use [runSafe()] for upgrades - why?
   // If a user imports a backup from a newer schema when they are on an older
@@ -99,6 +98,8 @@ class AppDatabase extends _$AppDatabase {
               from8To9: from8To9,
               from9To10: from9To10,
               from10To11: from10To11,
+              from11To12: from11To12,
+              from12To13: from12To13,
             ),
           );
         },

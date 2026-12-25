@@ -9,7 +9,7 @@ class AppLocalizationsSr extends AppLocalizations {
   AppLocalizationsSr([String locale = 'sr']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Фокусирај се на оно што је заиста важно';
+  String get nlp_digitox_tagline => 'Фокусирај се на оно што је заиста важно';
 
   @override
   String get unlock_button_label => 'Откључај';
@@ -1456,13 +1456,6 @@ class AppLocalizationsSr extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Користи чисто црну боју за тамну тему.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Динамичне боје';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Користи боје уређаја ако су подржане.';
 
   @override
   String get defaults_heading => 'Подразумеване вредности';

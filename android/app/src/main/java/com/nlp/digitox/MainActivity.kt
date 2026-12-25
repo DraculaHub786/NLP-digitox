@@ -7,6 +7,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import com.nlp.digitox.helpers.AlarmTasksSchedulingHelper.scheduleMidnightResetTask
 import com.nlp.digitox.helpers.device.NotificationHelper
+import com.nlp.digitox.helpers.device.TamperProtection
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -24,6 +25,11 @@ class MainActivity : FlutterFragmentActivity() {
                 this, exception
             )
         }
+
+        // Drop the legacy Device Admin role, keeping the tamper flag. Idempotent
+        // and cheap; the boot receiver does the same on update, this covers the
+        // cold start right after an install where the receiver may not have run.
+        TamperProtection.migrateLegacyAdmin(this)
 
         // Register notification channels
         NotificationHelper.registerNotificationChannels(this)
@@ -69,6 +75,7 @@ class MainActivity : FlutterFragmentActivity() {
 
 
     override fun onDestroy() {
+        // NOTE: nothing here touches Device Admin any more — see TamperProtection.
         // Release the service bindings this activity owns.
         //
         // The previous implementation *constructed a brand-new handler here and

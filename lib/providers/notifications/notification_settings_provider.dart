@@ -1,4 +1,5 @@
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nlp_digitox/core/database/adapters/time_of_day_adapter.dart';
 import 'package:nlp_digitox/core/database/app_database.dart';
@@ -22,20 +23,28 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
   final _schedulerService = NotificationSchedulerService.instance;
 
   NotificationSettingsNotifier() : super(defaultNotificationSettingsModel) {
-    _init();
+    _ready = _init();
   }
 
+  /// Completes once the saved settings are loaded and the scheduler is primed.
+  ///
+  /// Every mutation awaits this. `_init` used to be fire-and-forget, so a
+  /// schedule created while it was still loading was appended to the *default*
+  /// schedule list and then silently overwritten by the DB value a moment
+  /// later: the new schedule never reached the notification scheduler, so its
+  /// alarm simply never fired.
+  late final Future<void> _ready;
+
   /// Initializes the well-being settings by loading them from the database and setting up a listener to save changes.
-  void _init() async {
+  Future<void> _init() async {
     _dao = DriftDbService.instance.driftDb.uniqueRecordsDao;
     state = await _dao.loadNotificationSettings();
-    await MethodChannelService.instance.updateNotificationSettings(state);
-    
-    // Initialize scheduler and update all schedules
-    await _schedulerService.initialize();
-    await _schedulerService.updateAllSchedules(state.schedules);
 
-    /// Listen to provider and save changes to Isar database and platform service
+    /// Listen to provider and save changes to the database and platform
+    /// service. Registered BEFORE any scheduler/plugin work: those can throw
+    /// (e.g. a device that refuses notification permission), and when they did
+    /// the listener was never attached, so nothing the user changed was ever
+    /// persisted again.
     addListener(
       fireImmediately: false,
       (state) {
@@ -43,6 +52,18 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
         MethodChannelService.instance.updateNotificationSettings(state);
       },
     );
+
+    await MethodChannelService.instance.updateNotificationSettings(state);
+
+    // Initialize scheduler and update all schedules. Kept in a try/catch so a
+    // scheduler failure never leaves `_ready` failed — every mutation awaits
+    // it, and a failed `_ready` would make the schedule list unusable.
+    try {
+      await _schedulerService.initialize();
+      await _schedulerService.updateAllSchedules(state.schedules);
+    } catch (e) {
+      debugPrint('NotificationSettingsNotifier: scheduler init failed: $e');
+    }
   }
 
   /// Set recap type
@@ -70,6 +91,8 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
     TimeOfDayAdapter? time,
     bool? isActive,
   ]) async {
+    await _ready;
+
     final newSchedule = NotificationSchedule(
       label: scheduleName,
       time: time ?? TimeOfDayAdapter.now(),
@@ -97,6 +120,8 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
     NotificationSchedule updatedSchedule,
     int index,
   ) async {
+    await _ready;
+
     final updatedSchedules = state.schedules.toList()
       ..removeAt(index)
       ..add(updatedSchedule)
@@ -109,6 +134,8 @@ class NotificationSettingsNotifier extends StateNotifier<NotificationSettings> {
   }
 
   Future<void> removeSchedule(int index) async {
+    await _ready;
+
     final updatedSchedules = state.schedules.toList()
       ..removeAt(index)
       ..sort((a, b) => a.time.compareTo(b.time));

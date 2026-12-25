@@ -239,7 +239,7 @@ class _SoftLockOverlayState extends State<SoftLockOverlay>
   List<String> _getSuggestions() {
     return [
       'Reflect on your goals',
-      'Take a mindful breath',
+      'Take a calm breath',
       'Do a quick stretch',
       'Check your to-do list',
     ];

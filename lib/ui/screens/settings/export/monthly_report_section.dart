@@ -96,10 +96,15 @@ class _MonthlyReportSectionState extends State<MonthlyReportSection> {
         _error = null;
       });
     } catch (e) {
+      // Keep the raw exception in the log only: the previous inline message
+      // printed the Firestore exception (including its index-creation URL)
+      // straight into the card, which is unreadable for a normal user.
+      debugPrint('Monthly reports load failed: $e');
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Could not load your monthly reports.\n$e';
+        _error = 'We couldn\'t load your reports right now. '
+            'Check your connection and try again.';
       });
     }
   }

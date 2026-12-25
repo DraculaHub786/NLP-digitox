@@ -144,7 +144,7 @@ Return ONLY the number (e.g., "0.3" or "-0.7"), nothing else.''';
       }, body: jsonEncode({'model': _model, 'messages': [
         {'role': 'system', 'content': 'You are a precise sentiment analyzer. Return only a single decimal number between -1.0 and +1.0.'},
         {'role': 'user', 'content': prompt},
-      ], 'max_tokens': 10, 'temperature': 0.1,})).timeout(_requestTimeout);
+      ], 'max_tokens': 128, 'reasoning_effort': 'low', 'temperature': 0.1,})).timeout(_requestTimeout);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final content = data['choices'][0]['message']['content'] as String;
@@ -316,17 +316,16 @@ Return ONLY the number (e.g., "0.3" or "-0.7"), nothing else.''';
     return scores;
   }
 
+  /// The most recent day score, or null when nothing has been scored yet.
+  ///
+  /// Reads through [get30DayHistory] (ascending document-id range, which uses
+  /// only an automatic single-field index) instead of
+  /// `orderBy(FieldPath.documentId, descending: true)`. The descending form
+  /// needs a composite index Firestore does not create automatically and
+  /// failed with `failed-precondition` ("query requires an index").
   Future<double?> getLatestScore(String userId) async {
-    final snapshot = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(userId)
-        .collection(_scoresCollection)
-        .orderBy(FieldPath.documentId, descending: true)
-        .limit(1)
-        .get();
-    if (snapshot.docs.isEmpty) return null;
-    final score = snapshot.docs.first.data()['score'];
-    return score is num ? score.toDouble() : null;
+    final history = await get30DayHistory(userId);
+    return history.isEmpty ? null : history.last.score;
   }
 }
 

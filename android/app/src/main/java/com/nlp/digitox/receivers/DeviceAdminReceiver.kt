@@ -3,35 +3,22 @@ package com.nlp.digitox.receivers
 import android.app.admin.DeviceAdminReceiver
 import android.content.Context
 import android.content.Intent
-import android.widget.Toast
-import com.nlp.digitox.services.accessibility.DigitoxAccessibilityService
-import com.nlp.digitox.services.accessibility.DigitoxAccessibilityService.Companion.ACTION_TAMPER_PROTECTION_CHANGED
-import com.nlp.digitox.utils.Utils
+import com.nlp.digitox.helpers.device.DeviceOwnerHardening
 
 /**
- * A DeviceAdminReceiver for handling device administration events for the Digitox app.
+ * Supports two roles safely:
+ *
+ * 1. **Normal (non-Device-Owner) installs:** remains inactive so
+ *    `getActiveAdmins()` stays empty (banking/payment apps are unaffected) and
+ *    [com.nlp.digitox.helpers.device.TamperProtection.migrateLegacyAdmin] can
+ *    remove any legacy Device Admin grant.
+ * 2. **Managed Mode (Device Owner):** provisioned explicitly via
+ *    `dpm set-device-owner` or QR provisioning; [onEnabled] immediately applies
+ *    OS-level hardening via [DeviceOwnerHardening.applyIfDeviceOwner].
  */
 class DeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
-        Toast.makeText(context, "Tamper protection enabled", Toast.LENGTH_LONG).show()
-        refreshWellbeingSettings(context)
         super.onEnabled(context, intent)
-    }
-
-    override fun onDisabled(context: Context, intent: Intent) {
-        Toast.makeText(context, "Tamper protection disabled", Toast.LENGTH_LONG).show()
-        refreshWellbeingSettings(context)
-        super.onDisabled(context, intent)
-    }
-
-    private fun refreshWellbeingSettings(context: Context) {
-        if (Utils.isServiceRunning(context, DigitoxAccessibilityService::class.java)) {
-            val serviceIntent = Intent(
-                context.applicationContext,
-                DigitoxAccessibilityService::class.java
-            ).setAction(ACTION_TAMPER_PROTECTION_CHANGED)
-
-            context.startService(serviceIntent)
-        }
+        DeviceOwnerHardening.applyIfDeviceOwner(context.applicationContext)
     }
 }

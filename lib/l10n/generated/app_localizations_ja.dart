@@ -9,7 +9,7 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
-  String get mindful_tagline => '本当に大切なことに集中しよう';
+  String get nlp_digitox_tagline => '本当に大切なことに集中しよう';
 
   @override
   String get unlock_button_label => 'ロック解除';
@@ -1393,12 +1393,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get amoled_dark_tile_subtitle => 'ダークモードより深い黒色を使用';
-
-  @override
-  String get dynamic_colors_tile_title => 'ダイナミックカラー';
-
-  @override
-  String get dynamic_colors_tile_subtitle => '壁紙に合わせたカラーを使用';
 
   @override
   String get defaults_heading => '基本設定';

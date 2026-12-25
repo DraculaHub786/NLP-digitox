@@ -9,7 +9,7 @@ class AppLocalizationsHu extends AppLocalizations {
   AppLocalizationsHu([String locale = 'hu']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Arra összpontosíts, ami igazán számít';
+  String get nlp_digitox_tagline => 'Arra összpontosíts, ami igazán számít';
 
   @override
   String get unlock_button_label => 'Oldja fel';
@@ -1466,13 +1466,6 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Használjon tiszta fekete színt a sötét témához.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dinamikus színek';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Ha támogatott, használja az eszköz színeit.';
 
   @override
   String get defaults_heading => 'Alapértelmezések';

@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Focus on what truly Matters';
+  String get nlp_digitox_tagline => 'Focus on what truly Matters';
 
   @override
   String get unlock_button_label => 'Unlock';
@@ -142,7 +142,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get permission_admin_info =>
-      'Administrative privileges are needed only for essential operations to ensure the app works properly and remains tamper-proof.';
+      'Tamper protection is enforced by Digitox\'s own accessibility service. It needs no system administrator role, so apps that check for one no longer flag your device.';
 
   @override
   String get permission_admin_snack_alert =>
@@ -461,7 +461,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboarding_page_welcome_info =>
-      'Take control of your digital life and build healthier screen habits. NLP digitox helps you stay focused, minimize distractions, and make mindful choices every day.';
+      'Take control of your digital life and build healthier screen habits. NLP digitox helps you stay focused, minimize distractions, and make intentional choices every day.';
 
   @override
   String get onboarding_page_statistics_title => 'Know Your Habits.';
@@ -788,7 +788,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tamper_protection_confirmation_dialog_info =>
-      'Once enabled, you won\'t be able to uninstall, force stop, or clear NLP digitox\'s data, except during the selected uninstall window. There are no workarounds.\n\nProceed at your own risk.';
+      'Once enabled, Digitox blocks the system screens used to uninstall it or switch off its accessibility service, except during the selected uninstall window.\n\nThis is a soft lock: it holds while the accessibility service is running. Uninstalling over USB (adb), Safe mode or a factory reset still bypasses it.\n\nProceed at your own risk.';
 
   @override
   String get uninstall_window_tile_title => 'Uninstall window';
@@ -1444,12 +1444,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Use pure black color for the dark theme.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dynamic colors';
-
-  @override
-  String get dynamic_colors_tile_subtitle => 'Use device colors if supported.';
 
   @override
   String get defaults_heading => 'Defaults';

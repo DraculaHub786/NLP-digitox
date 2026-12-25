@@ -9,7 +9,7 @@ class AppLocalizationsHe extends AppLocalizations {
   AppLocalizationsHe([String locale = 'he']) : super(locale);
 
   @override
-  String get mindful_tagline => 'התמקדו במה שבאמת חשוב';
+  String get nlp_digitox_tagline => 'התמקדו במה שבאמת חשוב';
 
   @override
   String get unlock_button_label => 'פתח את הנעילה';
@@ -1427,12 +1427,6 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get amoled_dark_tile_subtitle => 'השתמש בצבע שחור טהור לנושא הכהה.';
-
-  @override
-  String get dynamic_colors_tile_title => 'צבעים דינמיים';
-
-  @override
-  String get dynamic_colors_tile_subtitle => 'השתמש בצבעי המכשיר אם זה נתמך.';
 
   @override
   String get defaults_heading => 'ברירות מחדל';

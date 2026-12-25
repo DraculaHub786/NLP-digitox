@@ -7,8 +7,10 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:nlp_digitox/config/navigation/app_routes.dart';
 import 'package:nlp_digitox/config/navigation/navigation_service.dart';
+import 'package:nlp_digitox/core/constants/notification_channels.dart';
 import 'package:nlp_digitox/models/notification_schedule.dart';
 import 'package:nlp_digitox/core/services/leaderboard_service.dart';
+import 'package:nlp_digitox/core/utils/schedule_time_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Service to handle scheduled notification reminders
@@ -108,7 +110,14 @@ class NotificationSchedulerService {
       if (androidPlugin != null) {
         final granted = await androidPlugin.requestNotificationsPermission();
         debugPrint('Notification permission granted: $granted');
-        
+
+        // Create every channel explicitly, with the app's own sound attached.
+        // Relying on the implicit channel the plugin creates from
+        // AndroidNotificationDetails is what left every channel on the system
+        // default sound — and because channel settings are immutable, the only
+        // way to fix that is a new, versioned id (see [NotifChannels.schema]).
+        await NotifChannels.ensureOn(androidPlugin);
+
         final exactAlarmGranted = await androidPlugin.requestExactAlarmsPermission();
         debugPrint('Exact alarm permission granted: $exactAlarmGranted');
         _androidScheduleMode = (exactAlarmGranted ?? false)
@@ -215,44 +224,27 @@ class NotificationSchedulerService {
         return;
       }
 
-      // Calculate next notification time
-      final now = tz.TZDateTime.now(tz.local);
-      var scheduledDate = tz.TZDateTime(
-        tz.local,
-        now.year,
-        now.month,
-        now.day,
-        schedule.time.hour,
-        schedule.time.minute,
+      // Next occurrence of the chosen time — see [nextDailyOccurrence] for why
+      // the minute that is already running must not roll to tomorrow.
+      final scheduledDate = nextDailyOccurrence(
+        now: tz.TZDateTime.now(tz.local),
+        hour: schedule.time.hour,
+        minute: schedule.time.minute,
       );
 
-      // If the scheduled time has passed today, schedule for tomorrow
-      if (scheduledDate.isBefore(now)) {
-        scheduledDate = scheduledDate.add(const Duration(days: 1));
-      }
-
-      // Channel ID bumped from 'scheduled_reminders_v2' to 'scheduled_reminders_v3'
-      // to 'scheduled_reminders_v4': Android notification channels are
-      // immutable after first creation, so existing installs would keep the
-      // old channel's (possibly silent, or default-sound) behavior no matter
-      // what we change here. A new ID forces the OS to create a fresh
-      // channel that inherits these explicit sound/vibration settings,
-      // including the custom reminder sound below. Bump this again any time
-      // sound/importance/vibration changes — code-only changes never take
-      // effect on a device that already created the previous channel id.
+      // The channel id, its sound and its importance all come from
+      // [NotifChannels], which creates the channel explicitly in initialize().
+      // Android 8+ ignores the sound fields below, so they are only there for
+      // clarity — the channel is what actually plays.
       const androidDetails = AndroidNotificationDetails(
-        'scheduled_reminders_v4',
+        NotifChannels.scheduled,
         'Scheduled Reminders',
-        channelDescription:
-            'Daily scheduled reminder notifications',
+        channelDescription: 'Daily scheduled reminder notifications',
         importance: Importance.high,
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
         playSound: true,
-        // Custom sound for user-set schedules only. File lives at
-        // android/app/src/main/res/raw/schedule_reminder_sound.wav — resource
-        // name passed WITHOUT the file extension.
-        sound: RawResourceAndroidNotificationSound('schedule_reminder_sound'),
+        sound: NotifChannels.sound,
         enableVibration: true,
         actions: <AndroidNotificationAction>[
           AndroidNotificationAction(
@@ -268,10 +260,9 @@ class NotificationSchedulerService {
         presentAlert: true,
         presentBadge: true,
         presentSound: true,
-        // Custom sound for user-set schedules only. File lives at
-        // ios/Runner/Resources/schedule_reminder_sound.wav — iOS bundles a
-        // resource by filename (WITH extension), unlike Android's raw res.
-        sound: 'schedule_reminder_sound.wav',
+        // iOS bundles a resource by filename (WITH extension), unlike Android's
+        // raw res.
+        sound: NotifChannels.iosSoundFile,
       );
 
       const notificationDetails = NotificationDetails(
@@ -474,13 +465,14 @@ class NotificationSchedulerService {
       }
 
       const androidDetails = AndroidNotificationDetails(
-        'session_end_reminders_v1',
+        NotifChannels.sessionEnd,
         'Session Finished',
         channelDescription: 'Tells you when a shared focus run has ended',
         importance: Importance.high,
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
         playSound: true,
+        sound: NotifChannels.sound,
         enableVibration: true,
       );
 
@@ -542,13 +534,14 @@ class NotificationSchedulerService {
       // "it starts soon" heads-up, not a repeating reminder, and a user who
       // silences schedules should not thereby silence their group.
       const androidDetails = AndroidNotificationDetails(
-        'group_session_reminders_v1',
+        NotifChannels.groupReminder,
         'Group Session Reminders',
         channelDescription: 'Heads-up before a scheduled group focus session',
         importance: Importance.high,
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
         playSound: true,
+        sound: NotifChannels.sound,
         enableVibration: true,
       );
 

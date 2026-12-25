@@ -9,7 +9,7 @@ class AppLocalizationsRo extends AppLocalizations {
   AppLocalizationsRo([String locale = 'ro']) : super(locale);
 
   @override
-  String get mindful_tagline =>
+  String get nlp_digitox_tagline =>
       'Concentrează-te pe ceea ce contează cu adevărat';
 
   @override
@@ -1466,13 +1466,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Utilizați culoarea neagră pură pentru tema întunecată.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Culori dinamice';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Folosiți culorile dispozitivului dacă este acceptat.';
 
   @override
   String get defaults_heading => 'Valori implicite';

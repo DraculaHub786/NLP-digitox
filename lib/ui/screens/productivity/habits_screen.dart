@@ -2,6 +2,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nlp_digitox/config/design_tokens.dart';
+import 'package:nlp_digitox/core/utils/habit_streak.dart';
 import 'package:nlp_digitox/models/habit_model.dart';
 import 'package:nlp_digitox/providers/productivity/habits_provider.dart';
 import 'package:nlp_digitox/ui/common/default_fab_button.dart';
@@ -45,6 +46,7 @@ class HabitsScreen extends ConsumerWidget {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, _) => Center(child: StyledText('Error: $error')),
             data: (habits) {
+              final dailyStreak = HabitStreak.dailyStreak(habits: habits);
               final bestStreak = habits.isEmpty
                   ? 0
                   : habits.map((h) => h.streak).reduce((a, b) => a > b ? a : b);
@@ -54,7 +56,7 @@ class HabitsScreen extends ConsumerWidget {
               return CustomScrollView(
                 physics: const BouncingScrollPhysics(),
                 slivers: [
-                  // Statistics Cards
+                  // Statistics Cards — Daily Streak (any habit/day) + Best Single-Habit Streak
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
@@ -62,10 +64,10 @@ class HabitsScreen extends ConsumerWidget {
                         children: [
                           Expanded(
                             child: ModernMetricCard(
-                              label: 'Active Habits',
-                              value: '${habits.length}',
-                              icon: FluentIcons.drink_coffee_20_filled,
-                              color: theme.colorScheme.primary,
+                              label: 'Daily Streak',
+                              value: '$dailyStreak',
+                              icon: FluentIcons.fire_20_filled,
+                              color: DesignPalette.streakFire,
                             ),
                           ),
                           const SizedBox(width: 12),

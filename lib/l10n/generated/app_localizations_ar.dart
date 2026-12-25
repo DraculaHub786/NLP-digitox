@@ -9,7 +9,7 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get mindful_tagline => 'ركّز على ما يهم حقًا';
+  String get nlp_digitox_tagline => 'ركّز على ما يهم حقًا';
 
   @override
   String get unlock_button_label => 'فتح';
@@ -1442,13 +1442,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'استخدم اللون الأسود النقي في وضع السمة الداكنة.';
-
-  @override
-  String get dynamic_colors_tile_title => 'ألوان ديناميكية';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'استخدم ألوان الجهاز إذا كانت مدعومة.';
 
   @override
   String get defaults_heading => 'الإعدادات الافتراضية';

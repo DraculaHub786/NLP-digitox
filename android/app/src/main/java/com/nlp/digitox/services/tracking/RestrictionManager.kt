@@ -5,6 +5,7 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.util.Log
 import com.nlp.digitox.enums.RestrictionType
+import com.nlp.digitox.helpers.device.PackageSuspender
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
 import com.nlp.digitox.helpers.usages.ScreenUsageHelper
 import com.nlp.digitox.models.AppRestriction
@@ -66,6 +67,9 @@ class RestrictionManager(
         // same moment the underlying app restrictions reset.
         DynamicWebsiteBlocklist.clearAll(context)
 
+        // Unsuspend every app suspended by Digitox in Managed Mode (no-op otherwise).
+        PackageSuspender.unsuspendAll(context)
+
         // Clear the persisted copy too, otherwise the next process would restore the state this
         // reset just discarded.
         persistRuntimeState()
@@ -106,19 +110,23 @@ class RestrictionManager(
         // App A's "already exhausted" flag whenever only App B was edited. Diffing against the
         // previous config so only genuinely changed/removed entries are invalidated fixes both.
         var changed = false
+        val toUnsuspend = mutableSetOf<String>()
 
         appsRestrictionsMap?.let { newMap ->
             val affected = (appsRestrictions.keys + newMap.keys).filter { pkg ->
                 appsRestrictions[pkg] != newMap[pkg]
             }
             affected.forEach { pkg ->
-                alreadyRestrictedApps.remove(pkg)
+                if (alreadyRestrictedApps.remove(pkg) != null) toUnsuspend.add(pkg)
                 appsLaunchCount.remove(pkg)
             }
             appsRestrictions = newMap
 
             val orphanedStates = alreadyRestrictedApps.keys.filterNot { newMap.containsKey(it) }
-            orphanedStates.forEach { alreadyRestrictedApps.remove(it) }
+            orphanedStates.forEach { pkg ->
+                alreadyRestrictedApps.remove(pkg)
+                toUnsuspend.add(pkg)
+            }
             val orphanedCounts = appsLaunchCount.keys.filterNot { newMap.containsKey(it) }
             orphanedCounts.forEach { appsLaunchCount.remove(it) }
 
@@ -136,11 +144,17 @@ class RestrictionManager(
             val affected = (restrictionGroups.keys + newMap.keys).filter { id ->
                 restrictionGroups[id] != newMap[id]
             }
-            affected.forEach { id -> alreadyRestrictedGroups.remove(id) }
-            restrictionGroups = newMap
-
+            affected.forEach { id ->
+                if (alreadyRestrictedGroups.remove(id) != null) {
+                    restrictionGroups[id]?.distractingApps?.let { toUnsuspend.addAll(it) }
+                }
+            }
             val orphanedGroups = alreadyRestrictedGroups.keys.filterNot { newMap.containsKey(it) }
-            orphanedGroups.forEach { alreadyRestrictedGroups.remove(it) }
+            orphanedGroups.forEach { id ->
+                alreadyRestrictedGroups.remove(id)
+                restrictionGroups[id]?.distractingApps?.let { toUnsuspend.addAll(it) }
+            }
+            restrictionGroups = newMap
 
             changed = changed || affected.isNotEmpty() || orphanedGroups.isNotEmpty()
 
@@ -149,6 +163,17 @@ class RestrictionManager(
                 "updateRestrictions: Restriction groups updated " +
                         "(${affected.size} changed/removed, ${orphanedGroups.size} orphaned)"
             )
+        }
+
+        // Release OS suspension only for packages that are no longer restricted anywhere else.
+        if (toUnsuspend.isNotEmpty()) {
+            val stillSuspended = mutableSetOf<String>().apply {
+                addAll(alreadyRestrictedApps.keys)
+                alreadyRestrictedGroups.keys.forEach { id ->
+                    restrictionGroups[id]?.distractingApps?.let { addAll(it) }
+                }
+            }
+            PackageSuspender.unsuspendPackages(context, toUnsuspend - stillSuspended)
         }
 
         // A restart that re-pushes an identical config performs zero extra SharedPrefs writes.
@@ -192,6 +217,7 @@ class RestrictionManager(
         if ((restriction.launchLimit > 0) && (launchCount > restriction.launchLimit)) {
             alreadyRestrictedApps[packageName] = RestrictionState(type = RestrictionType.LAUNCH_COUNT)
             blockAssociatedDomains(restriction.associatedDomains)
+            PackageSuspender.suspendPackages(context, setOf(packageName))
             runtimeStateDirty = true
             return alreadyRestrictedApps[packageName]
         }
@@ -248,6 +274,7 @@ class RestrictionManager(
             ) {
                 Log.d(TAG, "evaluateActivePeriodLimit: App's active period is over")
                 blockAssociatedDomains(restriction.associatedDomains)
+                PackageSuspender.suspendPackages(context, setOf(restriction.appPackage))
                 return state
             }
             /// Launched between active period calculate expiration time
@@ -272,6 +299,7 @@ class RestrictionManager(
                         "evaluateActivePeriodLimit: ${it.groupName} group's active period is over"
                     )
                     blockAssociatedDomains(domainsForGroup(it))
+                    PackageSuspender.suspendPackages(context, it.distractingApps.toSet())
                     return state
                 }
                 /// Launched between active period calculate expiration time
@@ -308,6 +336,7 @@ class RestrictionManager(
 
                 alreadyRestrictedApps[restriction.appPackage] = state
                 blockAssociatedDomains(restriction.associatedDomains)
+                PackageSuspender.suspendPackages(context, setOf(restriction.appPackage))
                 runtimeStateDirty = true
                 return state
             } else {
@@ -349,6 +378,7 @@ class RestrictionManager(
 
                     alreadyRestrictedGroups[group.id] = state
                     blockAssociatedDomains(domainsForGroup(group))
+                    PackageSuspender.suspendPackages(context, group.distractingApps.toSet())
                     runtimeStateDirty = true
                     return state
                 } else {

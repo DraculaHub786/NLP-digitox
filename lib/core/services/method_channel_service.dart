@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:nlp_digitox/config/api_keys.dart';
 import 'package:nlp_digitox/core/database/app_database.dart';
 import 'package:nlp_digitox/models/usage_model.dart';
 import 'package:nlp_digitox/models/app_info.dart';
@@ -44,6 +45,23 @@ class MethodChannelService {
 
     /// Load information about the device
     _deviceInfo = await MethodChannelService.instance.getDeviceInfo();
+
+    /// Seed client-safe keys from Android BuildConfig (which reads root `.env`
+    /// at build time) so plain `flutter run` works with zero extra flags.
+    await loadClientConfig();
+  }
+
+  /// Fetches client-safe BuildConfig keys from native (best-effort).
+  Future<void> loadClientConfig() async {
+    try {
+      final raw = await _methodChannel
+          .invokeMapMethod<String, String>('getClientConfig');
+      if (raw != null && raw.isNotEmpty) {
+        ApiKeys.setNativeDefaults(raw);
+      }
+    } catch (e) {
+      debugPrint('MethodChannelService.loadClientConfig skipped: $e');
+    }
   }
 
   // ===========================================================================================
@@ -218,6 +236,7 @@ class MethodChannelService {
         jsonEncode(
           {
             "allowedShortsTimeSec": wellBeingSettings.allowedShortsTimeSec,
+            "dailyScreenTimeGoalSec": wellBeingSettings.dailyScreenTimeGoalSec,
             "blockNsfwSites": wellBeingSettings.blockNsfwSites,
             "blockedFeatures":
                 wellBeingSettings.blockedFeatures.map((e) => e.name).toList(),
@@ -361,31 +380,23 @@ class MethodChannelService {
         askPermissionToo,
       );
 
-  /// Checks if the admin permission is granted and optionally asks for it.
+  /// Whether tamper protection is switched on.
   ///
-  /// Returns `true` if the permission is granted Otherwise, returns `false`.
-  Future<bool> getAndAskAdminPermission({bool askPermissionToo = false}) async =>
-      await _methodChannel.invokeMethod(
-        'getAndAskAdminPermission',
-        askPermissionToo,
-      );
+  /// There is no OS permission behind this any more — the role of Device Admin
+  /// was replaced by a preference plus an accessibility screen guard, because
+  /// holding the admin role made banking apps flag the device as risky. The
+  /// toggle still means the same thing to the user.
+  Future<bool> isTamperProtectionEnabled() async =>
+      await _methodChannel.invokeMethod('isTamperProtectionEnabled') ?? false;
 
-  /// Checks whether Device Admin permission was previously granted but has been
-  /// silently revoked by the OEM (detected by the keep-alive heartbeat on the
-  /// native side). When true, the UI should show a lightweight one-tap re-enable
-  /// nudge instead of requiring the user to discover it on their own.
-  Future<bool> isDeviceAdminRevoked() async =>
-      await _methodChannel.invokeMethod('isDeviceAdminRevoked') ?? false;
-
-  /// Clears the Device Admin revoked flag on the native side (called when user
-  /// taps the re-enable nudge and the permission check confirms it's active again,
-  /// or when the user explicitly dismisses the warning).
-  Future<void> clearDeviceAdminRevokedFlag() async =>
-      await _methodChannel.invokeMethod('clearDeviceAdminRevokedFlag');
-
-  /// Disable device Admin if active.
-  Future<bool> disableDeviceAdmin() async =>
-      await _methodChannel.invokeMethod('disableDeviceAdmin');
+  /// Turns tamper protection on or off.
+  ///
+  /// When [enabled] is true the accessibility service starts guarding the
+  /// app-info, accessibility-detail and uninstall screens; the caller is
+  /// responsible for having checked that accessibility is actually granted
+  /// first, since the guard lives inside that service.
+  Future<void> setTamperProtection(bool enabled) async =>
+      await _methodChannel.invokeMethod('setTamperProtection', enabled);
 
   // ===========================================================================================
   // ========================== ACCESSIBILITY SERVICE STATUS ===================================
@@ -422,6 +433,50 @@ class MethodChannelService {
   /// Epoch millis of the most recent keep-alive heartbeat, or 0 if none yet.
   Future<int> getLastHeartbeatAt() async =>
       await _methodChannel.invokeMethod('getLastHeartbeatAt') ?? 0;
+
+  /// One snapshot of the switches that decide whether Android keeps this app
+  /// alive: battery-optimisation exemption, background restriction, standby
+  /// bucket, exact alarms, the optional self-heal grant and OEM screen support.
+  ///
+  /// A missing key (or a `null` value) means the platform could not answer —
+  /// render that as "unknown", never as "off".
+  Future<Map<String, dynamic>> getBackgroundHealth() async {
+    final result = await _methodChannel
+        .invokeMapMethod<String, dynamic>('getBackgroundHealth');
+    return result ?? const {};
+  }
+
+  /// Attempts to restore the accessibility grant immediately.
+  ///
+  /// Only succeeds when the one-time `WRITE_SECURE_SETTINGS` grant is present;
+  /// returns false otherwise, in which case the user must re-enable it by hand.
+  Future<bool> healAccessibilityGrant() async =>
+      await _methodChannel.invokeMethod('healAccessibilityGrant') ?? false;
+
+  /// Whether this app is actively provisioned as the device's Device Owner
+  /// (Managed Mode).
+  Future<bool> isDeviceOwner() async =>
+      await _methodChannel.invokeMethod('isDeviceOwner') ?? false;
+
+  /// Re-applies Managed Mode OS hardening (uninstall block, force-stop block,
+  /// permitted accessibility services, safe-boot/reset/add-user restrictions).
+  /// Safe no-op returning false when not Device Owner.
+  Future<bool> applyDeviceOwnerHardening({bool lockDebugging = false}) async =>
+      await _methodChannel.invokeMethod('applyDeviceOwnerHardening', {
+        'lockDebugging': lockDebugging,
+      }) ??
+      false;
+
+  /// Releases all Managed Mode restrictions, unsuspends apps suspended by
+  /// Digitox, and relinquishes Device Owner ownership.
+  Future<bool> releaseDeviceOwner() async =>
+      await _methodChannel.invokeMethod('releaseDeviceOwner') ?? false;
+
+  /// Sets system-wide Private DNS host filtering (API 29+) in Managed Mode.
+  /// Pass null/empty to revert to default opportunistic DNS.
+  Future<bool> setPrivateDnsFilter(String? host) async =>
+      await _methodChannel.invokeMethod('setPrivateDnsFilter', {'host': host}) ??
+      false;
 
   /// Opens the OEM-specific "background / auto-start" settings screen when the
   /// manufacturer has one. Returns false when there is nothing OEM-specific to
@@ -494,4 +549,68 @@ class MethodChannelService {
   /// Prompts the user to add Quick Focus Tile to the status bar
   Future<bool> promptForQuickTile() async =>
       await _methodChannel.invokeMethod('promptForQuickTile');
+
+  // ===========================================================================================
+  // ============================== DIGITOX BUDDY (nudges) =====================================
+  // ===========================================================================================
+  //
+  // The LLM writes a bank of lines ahead of time, here in Dart, while the app is
+  // open. The native engine fires them later from the tracker process with no
+  // Flutter engine attached — which is why nothing on this surface generates a
+  // message: delivery must never need the network.
+
+  /// Stores a generated bank. Shape: `{"items":[{"id","trigger","tone",...}]}`.
+  Future<void> saveNudgeBank(String jsonBank) async =>
+      _methodChannel.invokeMethod('saveNudgeBank', jsonBank);
+
+  /// Stores the delivery settings the native engine needs: goal, roast level,
+  /// quiet hours, daily cap, memes and the current mood score.
+  Future<void> saveNudgeConfig(String jsonConfig) async =>
+      _methodChannel.invokeMethod('saveNudgeConfig', jsonConfig);
+
+  /// Age of the stored bank in milliseconds, or a negative value when none has
+  /// ever been generated. Used to decide whether a refresh is due.
+  Future<int> nudgeBankAgeMs() async =>
+      await _methodChannel.invokeMethod('nudgeBankAgeMs') ?? -1;
+
+  /// Filenames of meme images actually bundled, so a prompt can only offer real
+  /// templates. Empty when the build ships no art.
+  Future<List<String>> getMemeTemplates() async =>
+      await _methodChannel.invokeListMethod<String>('getMemeTemplates') ?? const [];
+
+  /// Fires one nudge immediately, for the settings screen's test button.
+  /// Returns false when a guard (quiet hours, cap, DND, no goal) blocked it.
+  Future<bool> sendTestNudge() async =>
+      await _methodChannel.invokeMethod('sendTestNudge') ?? false;
+
+  /// Per-tone `{"liked": n, "dismissed": n}` tallies, used to steer the next prompt.
+  Future<String> getNudgeReactions() async =>
+      await _methodChannel.invokeMethod('getNudgeReactions') ?? '{}';
+
+  /// Fires a nudge for an achievement the app just recorded.
+  ///
+  /// [triggerWire] is the `NudgeTrigger.wire` value (`POINTS_EARNED`,
+  /// `STREAK_MILESTONE`, `STREAK_AT_RISK`). Returns true when a notification
+  /// was actually posted — false means a guard blocked it (cap, quiet hours,
+  /// DND, Buddy switched off), which is a normal outcome, not an error.
+  Future<bool> fireNudgeEvent({
+    required String triggerWire,
+    int points = 0,
+    int streakDays = 0,
+  }) async =>
+      await _methodChannel.invokeMethod('fireNudgeEvent', {
+        'trigger': triggerWire,
+        'points': points,
+        'streakDays': streakDays,
+      }) ??
+      false;
+
+  /// Sentiment in `[-1, 1]` derived **only from screen usage**, or null when it
+  /// cannot be derived (no goal, or no usage access).
+  ///
+  /// Usage-only on purpose: [NudgeInputs.sentiment] applies the same 60/40
+  /// usage/mood blend the engine uses, so a blended value here would be blended
+  /// twice and quietly over-weight mood. One formula, applied once.
+  Future<double?> currentUsageSentiment() async =>
+      await _methodChannel.invokeMethod<double>('currentUsageSentiment');
 }

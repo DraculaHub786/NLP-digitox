@@ -150,11 +150,11 @@ abstract class AppLocalizations {
     Locale('zh')
   ];
 
-  /// No description provided for @mindful_tagline.
+  /// No description provided for @nlp_digitox_tagline.
   ///
   /// In en, this message translates to:
   /// **'Focus on what truly Matters'**
-  String get mindful_tagline;
+  String get nlp_digitox_tagline;
 
   /// No description provided for @unlock_button_label.
   ///
@@ -381,7 +381,7 @@ abstract class AppLocalizations {
   /// No description provided for @permission_admin_info.
   ///
   /// In en, this message translates to:
-  /// **'Administrative privileges are needed only for essential operations to ensure the app works properly and remains tamper-proof.'**
+  /// **'Tamper protection is enforced by Digitox\'s own accessibility service. It needs no system administrator role, so apps that check for one no longer flag your device.'**
   String get permission_admin_info;
 
   /// No description provided for @permission_admin_snack_alert.
@@ -825,7 +825,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboarding_page_welcome_info.
   ///
   /// In en, this message translates to:
-  /// **'Take control of your digital life and build healthier screen habits. NLP digitox helps you stay focused, minimize distractions, and make mindful choices every day.'**
+  /// **'Take control of your digital life and build healthier screen habits. NLP digitox helps you stay focused, minimize distractions, and make intentional choices every day.'**
   String get onboarding_page_welcome_info;
 
   /// No description provided for @onboarding_page_statistics_title.
@@ -1407,7 +1407,7 @@ abstract class AppLocalizations {
   /// No description provided for @tamper_protection_confirmation_dialog_info.
   ///
   /// In en, this message translates to:
-  /// **'Once enabled, you won\'t be able to uninstall, force stop, or clear NLP digitox\'s data, except during the selected uninstall window. There are no workarounds.\n\nProceed at your own risk.'**
+  /// **'Once enabled, Digitox blocks the system screens used to uninstall it or switch off its accessibility service, except during the selected uninstall window.\n\nThis is a soft lock: it holds while the accessibility service is running. Uninstalling over USB (adb), Safe mode or a factory reset still bypasses it.\n\nProceed at your own risk.'**
   String get tamper_protection_confirmation_dialog_info;
 
   /// No description provided for @uninstall_window_tile_title.
@@ -2531,18 +2531,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use pure black color for the dark theme.'**
   String get amoled_dark_tile_subtitle;
-
-  /// No description provided for @dynamic_colors_tile_title.
-  ///
-  /// In en, this message translates to:
-  /// **'Dynamic colors'**
-  String get dynamic_colors_tile_title;
-
-  /// No description provided for @dynamic_colors_tile_subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Use device colors if supported.'**
-  String get dynamic_colors_tile_subtitle;
 
   /// No description provided for @defaults_heading.
   ///

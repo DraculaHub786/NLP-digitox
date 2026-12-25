@@ -5,6 +5,7 @@ import 'package:nlp_digitox/config/design_tokens.dart';
 import 'package:nlp_digitox/core/extensions/ext_build_context.dart';
 import 'package:nlp_digitox/core/extensions/ext_date_time.dart';
 import 'package:nlp_digitox/core/extensions/ext_num.dart';
+import 'package:nlp_digitox/core/utils/data_size_format.dart';
 import 'package:nlp_digitox/core/utils/provider_utils.dart';
 import 'package:nlp_digitox/models/usage_filter_model.dart';
 import 'package:nlp_digitox/models/usage_model.dart';
@@ -171,7 +172,9 @@ class _TabStatisticsState extends ConsumerState<TabStatistics> {
               child: _buildModernStatCard(
                 context: context,
                 title: 'Data',
-                value: '${(usage.mobileData / 1024).toStringAsFixed(0)}MB',
+                // Same unit rule as WiFi and the dashboard glance card; the
+                // value is shorthand-agnostic (MB below 1000 MB, GB above).
+                value: formatDataKbText(usage.mobileData),
                 icon: FluentIcons.cellular_data_1_20_filled,
                 color: colorScheme.secondary,
                 isDark: isDark,
@@ -183,7 +186,7 @@ class _TabStatisticsState extends ConsumerState<TabStatistics> {
               child: _buildModernStatCard(
                 context: context,
                 title: 'WiFi',
-                value: '${(usage.wifiData / 1024 / 1024).toStringAsFixed(1)}GB',
+                value: formatDataKbText(usage.wifiData),
                 icon: FluentIcons.wifi_1_20_filled,
                 color: colorScheme.tertiary,
                 isDark: isDark,

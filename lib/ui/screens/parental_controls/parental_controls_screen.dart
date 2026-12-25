@@ -59,8 +59,8 @@ class ParentalControlsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final parentalControls = ref.watch(parentalControlsProvider);
-    final isAdminEnabled =
-        ref.watch(permissionProvider.select((v) => v.haveAdminPermission));
+    final isTamperProtectionEnabled =
+        ref.watch(permissionProvider.select((v) => v.haveTamperProtection));
 
     return ScaffoldShell(
       items: [
@@ -122,7 +122,7 @@ class ParentalControlsScreen extends ConsumerWidget {
                 ),
               ),
 
-              /// Tamper protection (Android Device Admin)
+              /// Tamper protection (accessibility-backed screen guard)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
@@ -166,7 +166,7 @@ class ParentalControlsScreen extends ConsumerWidget {
                         // window can only be changed from inside the current
                         // window — otherwise a user (or a child) could simply
                         // move the window and then disable protection.
-                        if (isAdminEnabled &&
+                        if (isTamperProtectionEnabled &&
                             !ref
                                 .read(parentalControlsProvider.notifier)
                                 .isBetweenUninstallWindow) {

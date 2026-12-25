@@ -9,7 +9,7 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Concentre-se no que realmente importa';
+  String get nlp_digitox_tagline => 'Concentre-se no que realmente importa';
 
   @override
   String get unlock_button_label => 'Desbloquear';
@@ -1455,13 +1455,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Use cor preta pura para o tema escuro.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Cores dinâmicas';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Use as cores do dispositivo, se suportado.';
 
   @override
   String get defaults_heading => 'Padrões';

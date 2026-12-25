@@ -64,13 +64,27 @@ class AppTheme {
   }
 
   static ThemeData darkTheme({Color? seedColor, required bool isAmoled}) {
+    final generatedScheme = ColorScheme.fromSeed(
+      seedColor: seedColor ?? _kSeedColor,
+      brightness: Brightness.dark,
+      surface: isAmoled ? DesignPalette.amoledBg : DesignPalette.darkBg1,
+    );
+
+    final colorScheme = isAmoled
+        ? generatedScheme.copyWith(
+            surface: DesignPalette.amoledBg,
+            surfaceContainerLowest: DesignPalette.amoledBg,
+            surfaceContainerLow: DesignPalette.amoledSurface,
+            surfaceContainer: const Color(0xFF141414),
+            surfaceContainerHigh: DesignPalette.amoledSurfaceHigh,
+            surfaceContainerHighest: const Color(0xFF202020),
+            outlineVariant: DesignPalette.amoledBorder,
+          )
+        : generatedScheme;
+
     final base = ThemeData.from(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: seedColor ?? _kSeedColor,
-        brightness: Brightness.dark,
-        surface: isAmoled ? DesignPalette.darkBg0 : DesignPalette.darkBg1,
-      ),
+      colorScheme: colorScheme,
     );
 
     return base.copyWith(
@@ -78,13 +92,17 @@ class AppTheme {
       textTheme: base.textTheme.apply(fontFamily: 'Alice'),
       primaryTextTheme: base.primaryTextTheme.apply(fontFamily: 'Alice'),
       scaffoldBackgroundColor:
-          isAmoled ? DesignPalette.darkBg0 : DesignPalette.darkBg1,
+          isAmoled ? DesignPalette.amoledBg : DesignPalette.darkBg1,
       extensions: [
         SkeletonizerConfigData.dark(effect: _kShimmerEffect),
+        AmoledTheme(enabled: isAmoled),
       ],
-      // Tonal surface card theme — soft shadow + thin border, no blur.
+      // Tonal surface card theme — elevated charcoal + crisp hairline border
+      // in AMOLED mode so cards never disappear into pure black.
       cardTheme: CardThemeData(
-        color: AccentPalette.surface(true),
+        color: isAmoled
+            ? DesignPalette.amoledSurface
+            : AccentPalette.surface(true),
         elevation: 0,
         margin: const EdgeInsets.symmetric(
           horizontal: Spacing.screenH,
@@ -93,9 +111,10 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Radii.md),
           side: BorderSide(
-            color:
-                DesignPalette.darkGlassBorder.withValues(alpha: 0.5),
-            width: 0.5,
+            color: isAmoled
+                ? DesignPalette.amoledBorder
+                : DesignPalette.darkGlassBorder.withValues(alpha: 0.5),
+            width: isAmoled ? 0.75 : 0.5,
           ),
         ),
       ),
@@ -122,8 +141,9 @@ class AppTheme {
       // Input decoration with orange focus border.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: (isAmoled ? DesignPalette.darkBg2 : DesignPalette.darkBg2)
-            .withValues(alpha: 0.6),
+        fillColor: isAmoled
+            ? DesignPalette.amoledSurfaceHigh
+            : DesignPalette.darkBg2.withValues(alpha: 0.6),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: Spacing.base,
           vertical: Spacing.md,
@@ -133,7 +153,9 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(Radii.sm),
-          borderSide: BorderSide.none,
+          borderSide: isAmoled
+              ? const BorderSide(color: DesignPalette.amoledBorder, width: 0.6)
+              : BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(Radii.sm),
@@ -148,15 +170,29 @@ class AppTheme {
           fontSize: 14,
         ),
       ),
+      // Dialogs remain clearly separated from pure black in AMOLED mode.
+      dialogTheme: isAmoled
+          ? DialogThemeData(
+              backgroundColor: DesignPalette.amoledSurface,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(Radii.lg),
+                side: const BorderSide(
+                  color: DesignPalette.amoledBorder,
+                  width: 0.75,
+                ),
+              ),
+            )
+          : null,
       // Bottom sheet with rounded top + drag handle.
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: isAmoled
-            ? DesignPalette.darkBg1
+            ? DesignPalette.amoledSurface
             : DesignPalette.darkBg1,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
         ),
-        dragHandleColor: DesignPalette.subInk(true).withValues(alpha: 0.3),
+        dragHandleColor: DesignPalette.subInk(true).withValues(alpha: 0.35),
         dragHandleSize: const Size(36, 4),
       ),
       // Orange selected switches.
@@ -169,7 +205,9 @@ class AppTheme {
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? AccentPalette.orange
-              : DesignPalette.darkGlassBorder,
+              : (isAmoled
+                  ? DesignPalette.amoledBorder
+                  : DesignPalette.darkGlassBorder),
         ),
       ),
       // Modern app bar theme

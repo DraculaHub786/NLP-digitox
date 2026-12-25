@@ -69,7 +69,7 @@ class TabAbout extends ConsumerWidget {
                   8.vBox,
 
                   StyledText(
-                    context.locale.mindful_tagline,
+                    context.locale.nlp_digitox_tagline,
                     fontSize: 14,
                     color: colorScheme.onSurface.withValues(alpha: 0.65),
                     textAlign: TextAlign.justify,

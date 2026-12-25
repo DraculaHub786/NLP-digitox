@@ -59,8 +59,10 @@ class HealthActionRow extends StatelessWidget {
                   title,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  // Two lines so a long label such as "Manufacturer background
+                  // limits" wraps instead of being cut to "Manufacturer
+                  // background li…".
+                  maxLines: 2,
                 ),
                 const SizedBox(height: 3),
                 Row(
@@ -76,8 +78,7 @@ class HealthActionRow extends StatelessWidget {
                         status,
                         fontSize: 12,
                         isSubtitle: true,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: 4,
                       ),
                     ),
                   ],

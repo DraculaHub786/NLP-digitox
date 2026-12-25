@@ -32,9 +32,23 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   LeaderboardUser? _currentUserData;
 
+  /// The board's Firestore stream, created ONCE per period.
+  ///
+  /// It used to be built inside `build()`, so every rebuild (the setState from
+  /// `_loadResetInfo` alone is enough) handed StreamBuilder a brand-new
+  /// Stream: it unsubscribed, re-subscribed, dropped to
+  /// `ConnectionState.waiting` and showed the skeleton again while a fresh
+  /// network query ran. That is what made the leaderboard feel slow.
+  Stream<List<LeaderboardUser>>? _stream;
+
+  void _openStream(LeaderboardPeriod period) {
+    _stream = _leaderboardService.streamTopUsers(period: period, limit: 100);
+  }
+
   @override
   void initState() {
     super.initState();
+    _openStream(_period);
     _loadResetInfo();
   }
 
@@ -68,7 +82,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
     return StreamBuilder<List<LeaderboardUser>>(
       key: ValueKey(_period),
-      stream: _leaderboardService.streamTopUsers(period: _period, limit: 100),
+      stream: _stream,
       builder: (context, snapshot) {
         final isLoading = snapshot.connectionState == ConnectionState.waiting;
         final hasError = snapshot.hasError;
@@ -86,7 +100,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           onRefresh: () async {
             _leaderboardService.clearCache();
             _currentUserData = null;
-            setState(() {});
+            setState(() => _openStream(_period));
             await _loadResetInfo();
           },
           child: CustomScrollView(
@@ -99,7 +113,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                   child: Center(
                     child: DefaultSegmentedButton<LeaderboardPeriod>(
                       selected: _period,
-                      onChanged: (value) => setState(() => _period = value),
+                      onChanged: (value) => setState(() {
+                        _period = value;
+                        _openStream(value);
+                      }),
                       segments: const [
                         SegmentItem(
                           value: LeaderboardPeriod.weekly,

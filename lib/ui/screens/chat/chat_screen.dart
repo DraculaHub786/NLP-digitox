@@ -48,10 +48,33 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ref.read(aiChatLoadingProvider.notifier).state = true;
 
     try {
-      await AIChatbotService.instance.sendMessage(message);
+      final beforeHistory = AIChatbotService.instance.chatHistory;
+      final beforeLastId =
+          beforeHistory.isNotEmpty ? beforeHistory.last.id : null;
 
+      final reply = await AIChatbotService.instance.sendMessage(message);
+
+      final afterHistory = AIChatbotService.instance.chatHistory;
       ref.read(aiChatMessagesProvider.notifier).state =
-          List.from(AIChatbotService.instance.chatHistory);
+          List.from(afterHistory);
+
+      final gotAiReply = afterHistory.isNotEmpty &&
+          !afterHistory.last.isUser &&
+          afterHistory.last.id != beforeLastId;
+
+      if (!gotAiReply && mounted) {
+        // Restore draft text when the user's message was not saved
+        if (afterHistory.length == beforeHistory.length) {
+          _chatController.text = message;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(reply),
+            backgroundColor: Theme.of(context).colorScheme.error,
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _scrollToBottom();

@@ -9,7 +9,7 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get mindful_tagline => '聚焦重要的事';
+  String get nlp_digitox_tagline => '聚焦重要的事';
 
   @override
   String get unlock_button_label => '解锁';
@@ -1353,12 +1353,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get amoled_dark_tile_subtitle => '使用纯黑色作为深色主题。';
-
-  @override
-  String get dynamic_colors_tile_title => '动态颜色';
-
-  @override
-  String get dynamic_colors_tile_subtitle => '如果支持，则使用设备颜色。';
 
   @override
   String get defaults_heading => '默认设置';

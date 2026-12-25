@@ -8,95 +8,128 @@ import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
+import java.util.Locale
 
 /**
  * Opens the manufacturer-specific "auto-start / background activity" screen.
  *
  * These are not part of the public Android SDK — the components below are
- * best-effort deep links into the OEM Settings apps, and each one is wrapped so
- * a missing activity degrades into the system app-details page rather than a
- * crash. This is deliberately *advisory*: nothing here gates onboarding or the
- * dashboard, it only gives the user one tap to the switch their OEM hid.
+ * best-effort deep links into the OEM Settings apps. Deliberately *advisory*:
+ * nothing here gates onboarding or the dashboard, it only gives the user one tap
+ * to the switch their OEM hid.
  *
  * Keeping the tracker alive is a known-hard problem on Android; the honest
- * framing is "make the grant easy to give", not "survive a force-stop".
+ * framing is "make the switch easy to find", not "survive a force-stop".
  */
 object OemKeepAlive {
     private const val TAG = "Digitox.OemKeepAlive"
+
+    /**
+     * One OEM family's candidate entry points.
+     *
+     * A *list* per brand, because these components get renamed between ROM
+     * versions. The previous single-branch-per-brand `when` meant one rename on
+     * one ROM shipped "no OEM screen" with nowhere to add a fallback.
+     */
+    private data class Target(val brands: Set<String>, val components: List<ComponentName>)
+
+    private val targets = listOf(
+        Target(
+            setOf("xiaomi", "redmi", "poco"),
+            listOf(
+                ComponentName(
+                    "com.miui.securitycenter",
+                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                ),
+            ),
+        ),
+        Target(
+            setOf("oppo", "realme", "oneplus"),
+            listOf(
+                ComponentName(
+                    "com.coloros.safecenter",
+                    "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+                ),
+            ),
+        ),
+        Target(
+            setOf("vivo", "iqoo"),
+            listOf(
+                ComponentName(
+                    "com.vivo.permissionmanager",
+                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                ),
+            ),
+        ),
+        Target(
+            setOf("samsung"),
+            listOf(
+                ComponentName(
+                    "com.samsung.android.lool",
+                    "com.samsung.android.sm.ui.battery.BatteryActivity",
+                ),
+            ),
+        ),
+        Target(
+            setOf("huawei", "honor"),
+            listOf(
+                ComponentName(
+                    "com.huawei.systemmanager",
+                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+                ),
+            ),
+        ),
+    )
+
+    /**
+     * Whether an OEM-specific screen actually exists on this device.
+     *
+     * Resolved rather than attempted: launching a missing activity throws inside
+     * a tap handler, where the user only sees nothing happen. The UI needs to
+     * know *before* it offers the button, or show OEM guidance instead.
+     */
+    fun hasScreen(context: Context): Boolean = candidates(context).isNotEmpty()
+
+    private fun candidates(context: Context): List<Intent> {
+        val manufacturer = Build.MANUFACTURER.lowercase(Locale.ROOT)
+        return targets
+            .filter { target -> target.brands.any { manufacturer.contains(it) } }
+            .flatMap { it.components }
+            .map { component ->
+                Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            .filter { intent -> intent.resolveActivity(context.packageManager) != null }
+    }
 
     /**
      * Opens the OEM background/auto-start settings screen.
      *
      * @return true when an OEM-specific screen was opened, false when we fell
      *         back to the generic app-details page or nothing could be opened —
-     *         so the caller can decide whether to show a hint instead.
+     *         so the caller can show OEM guidance instead of claiming success.
      */
     fun openBackgroundSettings(context: Context): Boolean {
-        val manufacturer = Build.MANUFACTURER.lowercase()
-        val intent = when {
-            manufacturer.contains("xiaomi") -> Intent().apply {
-                component = ComponentName(
-                    "com.miui.securitycenter",
-                    "com.miui.permcenter.autostart.AutoStartManagementActivity",
-                )
-            }
-
-            manufacturer.contains("oppo") ||
-                manufacturer.contains("realme") -> Intent().apply {
-                component = ComponentName(
-                    "com.coloros.safecenter",
-                    "com.coloros.safecenter.permission.startup.StartupAppListActivity",
-                )
-            }
-
-            manufacturer.contains("vivo") -> Intent().apply {
-                component = ComponentName(
-                    "com.vivo.permissionmanager",
-                    "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
-                )
-            }
-
-            manufacturer.contains("samsung") -> Intent().apply {
-                component = ComponentName(
-                    "com.samsung.android.lool",
-                    "com.samsung.android.sm.ui.battery.BatteryActivity",
-                )
-            }
-
-            manufacturer.contains("huawei") ||
-                manufacturer.contains("honor") -> Intent().apply {
-                component = ComponentName(
-                    "com.huawei.systemmanager",
-                    "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
-                )
-            }
-
-            else -> null
-        }
-
-        if (intent != null) {
-            try {
+        candidates(context).firstOrNull()?.let { intent ->
+            return runCatching {
                 context.startActivity(intent)
-                Log.d(TAG, "Opened OEM background settings for $manufacturer")
-                return true
-            } catch (e: Exception) {
-                Log.w(TAG, "OEM background screen unavailable for $manufacturer", e)
-                SharedPrefsHelper.insertCrashLogToPrefs(context, e)
-            }
+                Log.d(TAG, "Opened OEM background settings for ${Build.MANUFACTURER}")
+                true
+            }.onFailure {
+                Log.w(TAG, "OEM background screen refused to launch", it)
+                SharedPrefsHelper.insertCrashLogToPrefs(context, it)
+            }.getOrDefault(false)
         }
 
         // Fallback: the app's own details page, where battery restrictions live
         // on stock Android.
-        return try {
+        return runCatching {
             context.startActivity(
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                     .setData(Uri.parse("package:${context.packageName}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             false
-        } catch (e: Exception) {
-            Log.e(TAG, "Could not open app details settings either", e)
-            false
-        }
+        }.onFailure { Log.e(TAG, "Could not open app details settings either", it) }
+            .getOrDefault(false)
     }
 }

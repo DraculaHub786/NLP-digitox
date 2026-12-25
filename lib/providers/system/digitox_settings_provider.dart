@@ -73,10 +73,6 @@ class DigitoxSettingsNotifier extends StateNotifier<DigitoxSettings> {
   void switchAmoledDark() =>
       state = state.copyWith(useAmoledDark: !state.useAmoledDark);
 
-  /// Switch dynamic color
-  void switchDynamicColor() =>
-      state = state.copyWith(useDynamicColors: !state.useDynamicColors);
-
   /// Changes app locale if it is supported.
   void changeLocale(String localeCode) async {
     if (AppLocalizations.supportedLocales.any(

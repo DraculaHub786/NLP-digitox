@@ -32,11 +32,9 @@ Future<void> initBgExecutorService() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  /// Load .env before anything else (provides Cloudinary, API keys, etc.).
-  /// .env IS bundled (see pubspec.yaml assets) and supplies the Groq key in
-  /// debug builds; release builds may instead pass --dart-define. Either way
-  /// EnvLoader reports failure instead of throwing, and ApiKeys resolves from
-  /// whichever source is present.
+  /// Load .env if bundled, then native MethodChannel seeds client-safe keys
+  /// from Android BuildConfig (which reads root .env at build time) so plain
+  /// `flutter run` works automatically even without `--dart-define-from-file=.env`.
   await EnvLoader.load();
 
   /// Firebase and the native method channel don't depend on each other — run together.

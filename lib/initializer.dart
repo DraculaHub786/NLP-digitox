@@ -7,6 +7,7 @@ import 'package:nlp_digitox/core/services/productivity_reset_service.dart';
 import 'package:nlp_digitox/core/services/productivity_notification_service.dart';
 import 'package:nlp_digitox/core/services/notification_scheduler_service.dart';
 import 'package:nlp_digitox/core/services/leaderboard_service.dart';
+import 'package:nlp_digitox/core/services/screen_time_penalty_service.dart';
 import 'package:nlp_digitox/core/services/session_service.dart';
 
 /// Initializer to initialize necessary things.
@@ -48,6 +49,13 @@ class Initializer {
     await LeaderboardService.instance.evaluateAndUpdateStreak();
     await LeaderboardService.instance.markActive();
     LeaderboardService.instance.startDailyStreakEvaluation();
+
+    /// Runs after `markActive` so the lifetime doc exists and the penalty
+    /// transaction has something to debit. Awaited because a user who opens
+    /// the app once, briefly, past the limit should still be reconciled that
+    /// day — the monitor below covers the user who stays open past it.
+    await ScreenTimePenaltyService.evaluate();
+    ScreenTimePenaltyService.startMonitor();
 
     debugPrint(
       "All necessary services and schedules are initialized and it took ${DateTime.now().difference(startTimeStamp).inMilliseconds}ms.",

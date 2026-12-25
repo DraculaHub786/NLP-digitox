@@ -57,7 +57,7 @@ class OverlayManager(
                     .setInterpolator(OvershootInterpolator(1.5f))
                     .setDuration(500)
                     .withEndAction {
-                        windowManager.removeView(sheetOverlay)
+                        runCatching { windowManager.removeView(sheetOverlay) }
                     }
                     .start()
             }
@@ -254,14 +254,14 @@ class OverlayManager(
                 // Show notification
                 NotificationHelper.pushAskOverlayPermissionNotification(context)
 
-                // Go home if accessibility is running
-                if (Utils.isServiceRunning(context, DigitoxAccessibilityService::class.java)) {
+                // Go home if accessibility is actually connected
+                if (DigitoxAccessibilityService.isConnected) {
                     val serviceIntent = Intent(
                         context.applicationContext,
                         DigitoxAccessibilityService::class.java
                     ).setAction(ACTION_PERFORM_HOME_PRESS)
 
-                    context.startService(serviceIntent)
+                    runCatching { context.startService(serviceIntent) }
                 }
 
                 Log.d(

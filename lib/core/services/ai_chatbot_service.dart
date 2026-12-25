@@ -134,17 +134,26 @@ class AIChatbotService {
   }
 
   bool _initialized = false;
+  Future<void>? _initFuture;
+  bool _diagnosticsRan = false;
   
-  /// Initialize service in correct order
-  Future<void> _initialize() async {
-    if (_initialized) return;
-    
-    _initializeAI();
-    await _loadChatHistory();
-    await _startNewSessionOnAppOpen();
-    
-    _initialized = true;
-    debugPrint('✅ AIChatbotService fully initialized');
+  /// Initialize service in correct order (single-flight so concurrent callers
+  /// await the same setup and never duplicate or race `_initializeAI()`).
+  Future<void> _initialize() {
+    if (_initialized) return Future.value();
+    return _initFuture ??= _runInitialize();
+  }
+
+  Future<void> _runInitialize() async {
+    try {
+      await _loadChatHistory();
+      await _startNewSessionOnAppOpen();
+      _initialized = true;
+      debugPrint('✅ AIChatbotService fully initialized');
+    } catch (e) {
+      _initFuture = null;
+      rethrow;
+    }
   }
 
   /// Resolved on every read rather than snapshotted.
@@ -156,6 +165,9 @@ class AIChatbotService {
   static String get _apiKey => ApiKeys.groqApiKey;
   static const String _apiUrl = 'https://api.groq.com/openai/v1/chat/completions';
   static const String _modelName = 'openai/gpt-oss-20b';
+  static const int _maxCompletionTokens = 1024;
+  static const String _reasoningEffort = 'low';
+  static const Duration _requestTimeout = Duration(seconds: 25);
   
   final List<Map<String, String>> _conversationHistory = [];
   final List<ChatMessage> _chatHistory = [];
@@ -198,18 +210,20 @@ class AIChatbotService {
         return;
       }
 
-      // Test API key validity (independent of model)
-      final keyStatus = await testApiKey();
-      debugPrint('🔑 Groq API key status: $keyStatus');
-      if (keyStatus == ApiKeyStatus.invalid) {
-        debugPrint('⚠️ Your Groq API key is invalid or revoked - generate a new one at https://console.groq.com/keys');
-      }
+      // Run startup API diagnostics once (not on every session reset/switch)
+      if (!_diagnosticsRan) {
+        _diagnosticsRan = true;
+        final keyStatus = await testApiKey();
+        debugPrint('🔑 Groq API key status: $keyStatus');
+        if (keyStatus == ApiKeyStatus.invalid) {
+          debugPrint('⚠️ Your Groq API key is invalid or revoked - generate a new one at https://console.groq.com/keys');
+        }
 
-      // Test if the configured model is available and responding
-      final modelAvailable = await testModel();
-      if (!modelAvailable) {
-        debugPrint('⚠️ Model \'$_modelName\' is not available. The chatbot may not work correctly.');
-        debugPrint('   Available models: https://console.groq.com/docs/models');
+        final modelAvailable = await testModel();
+        if (!modelAvailable) {
+          debugPrint('⚠️ Model \'$_modelName\' is not available. The chatbot may not work correctly.');
+          debugPrint('   Available models: https://console.groq.com/docs/models');
+        }
       }
 
       // Load persona for system prompt personalisation
@@ -327,7 +341,7 @@ Remember: You're a supportive friend helping them build better digital habits, n
       // Always clear current chat to start fresh
       _chatHistory.clear();
       _conversationHistory.clear();
-      _initializeAI();
+      await _initializeAI();
       
       // ✅ FIX: Create session ID but DON'T add empty session to list
       // Session will be added to _chatSessions when first message is sent via _saveCurrentSessionToHistory()
@@ -537,13 +551,20 @@ $userMessage
   Future<String> _sendMessageWithRetry(String message, {int attempt = 1}) async {
     const maxAttempts = 3;
     try {
+      // Ensure the system prompt is present even if a previous reset ran
+      // without waiting for `_initializeAI()`.
+      if (_conversationHistory.isEmpty ||
+          _conversationHistory.first['role'] != 'system') {
+        await _initializeAI();
+      }
       _conversationHistory.add({'role': 'user', 'content': message});
       
       final requestBody = {
         'model': _modelName,
         'messages': _conversationHistory,
         'temperature': 0.9,
-        'max_tokens': 300,
+        'max_tokens': _maxCompletionTokens,
+        'reasoning_effort': _reasoningEffort,
         'top_p': 0.95,
       };
       
@@ -554,11 +575,25 @@ $userMessage
           'Authorization': 'Bearer $_apiKey',
         },
         body: json.encode(requestBody),
-      );
+      ).timeout(_requestTimeout);
       
       if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final aiMessage = data['choices'][0]['message']['content'] as String;
+        final data = json.decode(response.body) as Map<String, dynamic>;
+        final choices = data['choices'];
+        if (choices is! List || choices.isEmpty || choices.first is! Map) {
+          throw FormatException(
+            'Groq returned an unexpected chat payload: ${data.keys.join(', ')}',
+          );
+        }
+        final choice = choices.first as Map;
+        final msg = choice['message'];
+        final aiMessage = msg is Map ? msg['content'] : null;
+        if (aiMessage is! String || aiMessage.trim().isEmpty) {
+          final finishReason = choice['finish_reason'] ?? 'unknown';
+          throw FormatException(
+            'Groq returned no text for chat completion (finish_reason: $finishReason).',
+          );
+        }
         
         _conversationHistory.add({'role': 'assistant', 'content': aiMessage});
         
@@ -569,6 +604,11 @@ $userMessage
         throw Exception(error);
       }
     } catch (e) {
+      if (_conversationHistory.isNotEmpty &&
+          _conversationHistory.last['role'] == 'user') {
+        _conversationHistory.removeLast();
+      }
+
       final errorMsg = e.toString().toLowerCase();
       final isRateLimit = errorMsg.contains('quota') || errorMsg.contains('limit') || errorMsg.contains('429');
       
@@ -576,10 +616,6 @@ $userMessage
         final backoffSeconds = 5 * (1 << (attempt - 1));
         debugPrint('⏳ Rate limit hit. Retrying in ${backoffSeconds}s (attempt $attempt/$maxAttempts)...');
         await Future.delayed(Duration(seconds: backoffSeconds));
-        
-        if (_conversationHistory.isNotEmpty && _conversationHistory.last['role'] == 'user') {
-          _conversationHistory.removeLast();
-        }
         
         return await _sendMessageWithRetry(message, attempt: attempt + 1);
       }

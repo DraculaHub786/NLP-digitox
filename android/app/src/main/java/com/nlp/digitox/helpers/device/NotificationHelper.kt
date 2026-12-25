@@ -2,21 +2,22 @@
 package com.nlp.digitox.helpers.device
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service.NOTIFICATION_SERVICE
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
+import com.nlp.digitox.AppConstants
 import com.nlp.digitox.R
 import com.nlp.digitox.enums.DndWakeLock
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
+import com.nlp.digitox.services.accessibility.DigitoxAccessibilityService
 import com.nlp.digitox.utils.AppUtils
 import com.nlp.digitox.utils.ThreadUtils.runOnMainThread
 
@@ -28,97 +29,40 @@ import com.nlp.digitox.utils.ThreadUtils.runOnMainThread
 object NotificationHelper {
     private const val TAG = "Digitox.NotificationHelper"
 
-    // Notification channel IDs
-    const val CRITICAL_CHANNEL_ID: String = "mindful.notification.channel.CRITICAL"
-    const val FOCUS_CHANNEL_ID: String = "mindful.notification.channel.FOCUS"
-    const val BEDTIME_CHANNEL_ID: String = "mindful.notification.channel.BEDTIME"
-    const val NOTIFICATION_BATCHING_CHANNEL_ID: String =
-        "mindful.notification.channel.NOTIFICATION_BATCHING"
-    private const val SERVICE_CHANNEL_ID: String =
-        "mindful.notification.channel.SERVICE"
-    const val USAGE_REMINDERS_CHANNEL_ID: String = "mindful.notification.channel.USAGE_REMINDERS"
+    // Channel ids delegate to [NotificationChannels], which owns the versioned
+    // ids and the sound. Keeping these names means no call site had to change
+    // when the ids were re-versioned — see NotificationChannels.SCHEMA.
+    const val CRITICAL_CHANNEL_ID: String = NotificationChannels.CRITICAL
+    const val FOCUS_CHANNEL_ID: String = NotificationChannels.FOCUS
+    const val BEDTIME_CHANNEL_ID: String = NotificationChannels.BEDTIME
+    const val NOTIFICATION_BATCHING_CHANNEL_ID: String = NotificationChannels.BATCHING
+    private const val SERVICE_CHANNEL_ID: String = NotificationChannels.SERVICE
+    const val USAGE_REMINDERS_CHANNEL_ID: String = NotificationChannels.USAGE_REMINDERS
 
+    /** Reused by [updateFgNotification] to rewrite the tracker notification. */
     private const val ACCESSIBILITY_LOST_NOTIFICATION_ID = 302
+    private const val OVERLAY_DENIED_NOTIFICATION_ID = 301
 
     /**
-     * Registers notification channels for the application. This method creates and registers
-     * channels for important and other notifications, specifying their importance and descriptions.
+     * `Settings.ACTION_ACCESSIBILITY_DETAILS_SETTINGS`, spelled out.
      *
-     * @param context The application context used to access system services.
+     * The constant is missing from several compile SDKs even though the action
+     * string itself has been stable since API 26 — which is this app's minSdk.
+     */
+    private const val ACTION_ACCESSIBILITY_DETAILS =
+        "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+
+    /**
+     * Creates every channel the app uses.
+     *
+     * Delegates to [NotificationChannels.registerAll] so the sound is applied
+     * by one code path. Before this, only the Dart `scheduled_reminders_v4`
+     * channel carried the app's own sound; everything created here fell through
+     * to the system default, and channel ids were unversioned — so a fixed
+     * sound could never reach a device that had already created the channel.
      */
     fun registerNotificationChannels(context: Context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // Create channels
-            val criticalChannel = NotificationChannel(
-                CRITICAL_CHANNEL_ID,
-                "Critical Alerts",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description =
-                    "These notifications include crucial updates regarding the essential system operations to ensure NLP digitox runs smoothly."
-            }
-
-            val focusChannel = NotificationChannel(
-                FOCUS_CHANNEL_ID,
-                "Focus Sessions",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description =
-                    "These notifications include updates regarding focus sessions to help you stay on track."
-            }
-
-            val bedtimeChannel = NotificationChannel(
-                BEDTIME_CHANNEL_ID,
-                "Bedtime Routine",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description =
-                    "These notifications include updates regarding bedtime routine to help you get a peaceful sleep."
-            }
-
-            val notificationBatchingChannel = NotificationChannel(
-                NOTIFICATION_BATCHING_CHANNEL_ID,
-                "Notification Batch",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description =
-                    "These notifications include summaries or all batched notifications from your scheduled notification batches."
-            }
-
-            val serviceChannel = NotificationChannel(
-                SERVICE_CHANNEL_ID,
-                "Running Services",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description =
-                    "These are non-critical notifications. They can be disabled but are included to comply with Android requirements."
-            }
-
-            val usageRemindersChannel = NotificationChannel(
-                USAGE_REMINDERS_CHANNEL_ID,
-                "Usage Reminders",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                setSound(null, null)
-                enableVibration(true)
-                description =
-                    "These notifications include usage reminders for timed apps."
-            }
-
-            // Register channels
-            val notificationManager =
-                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.createNotificationChannels(
-                listOf(
-                    criticalChannel,
-                    focusChannel,
-                    bedtimeChannel,
-                    notificationBatchingChannel,
-                    serviceChannel,
-                    usageRemindersChannel
-                )
-            )
-        }
+        NotificationChannels.registerAll(context)
     }
 
     /**
@@ -159,7 +103,7 @@ object NotificationHelper {
 
         val msg = context.getString(R.string.overlay_permission_denied_notification_info)
         notificationManager.notify(
-            301,
+            OVERLAY_DENIED_NOTIFICATION_ID,
             NotificationCompat.Builder(
                 context,
                 CRITICAL_CHANNEL_ID
@@ -201,13 +145,73 @@ object NotificationHelper {
             ACCESSIBILITY_LOST_NOTIFICATION_ID,
             NotificationCompat.Builder(context, CRITICAL_CHANNEL_ID)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setAutoCancel(true)
+                // Ongoing until the grant is back: swiping this away would
+                // otherwise erase the only visible sign that blocking is off.
+                .setOngoing(true)
+                .setAutoCancel(false)
                 .setContentTitle("Blocking is off")
                 .setContentText(msg)
                 .setContentIntent(AppUtils.getPendingIntentForDigitoxUri(context))
                 .setStyle(NotificationCompat.BigTextStyle().bigText(msg))
+                .addAction(
+                    0,
+                    "Turn on",
+                    PendingIntent.getActivity(
+                        context.applicationContext,
+                        ACCESSIBILITY_LOST_NOTIFICATION_ID,
+                        accessibilityReenableIntent(context),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                )
                 .build(),
         )
+    }
+
+    /**
+     * Intent landing on Digitox's own Accessibility detail page where the
+     * platform supports that deep link, falling back to the accessibility list.
+     *
+     * The deep link only exists on newer builds/OEMs, so it is resolved rather
+     * than assumed: launching an activity that is not there throws inside a
+     * notification action, where nothing can surface the failure to the user.
+     */
+    fun accessibilityReenableIntent(context: Context): Intent {
+        val component = ComponentName(context, DigitoxAccessibilityService::class.java)
+        val details = Intent(ACTION_ACCESSIBILITY_DETAILS)
+            .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        return if (details.resolveActivity(context.packageManager) != null) {
+            details
+        } else {
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    /**
+     * Rewrites the persistent foreground notification in place — same id, so no
+     * duplicate entry and no extra permission — letting the tray say "blocking
+     * paused" instead of claiming everything is fine.
+     */
+    fun updateFgNotification(context: Context, text: String) {
+        runCatching {
+            val manager =
+                context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(
+                AppConstants.TRACKER_SERVICE_NOTIFICATION_ID,
+                buildFgServiceNotification(context, text),
+            )
+        }.onFailure { Log.w(TAG, "updateFgNotification: failed (non-fatal)", it) }
+    }
+
+    /** Dismisses the "blocking is off" warning once the grant is back. */
+    fun cancelAccessibilityLostNotification(context: Context) {
+        runCatching {
+            val manager =
+                context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            manager.cancel(ACCESSIBILITY_LOST_NOTIFICATION_ID)
+        }
     }
 
     /**

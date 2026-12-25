@@ -2513,16 +2513,6 @@ class $DigitoxSettingsTableTable extends DigitoxSettingsTable
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("use_amoled_dark" IN (0, 1))'),
       defaultValue: const Constant(false));
-  static const VerificationMeta _useDynamicColorsMeta =
-      const VerificationMeta('useDynamicColors');
-  @override
-  late final GeneratedColumn<bool> useDynamicColors = GeneratedColumn<bool>(
-      'use_dynamic_colors', aliasedName, false,
-      type: DriftSqlType.bool,
-      requiredDuringInsert: false,
-      defaultConstraints: GeneratedColumn.constraintIsAlways(
-          'CHECK ("use_dynamic_colors" IN (0, 1))'),
-      defaultValue: const Constant(false));
   @override
   late final GeneratedColumnWithTypeConverter<DefaultHomeTab, int>
       defaultHomeTab = GeneratedColumn<int>(
@@ -2582,7 +2572,6 @@ class $DigitoxSettingsTableTable extends DigitoxSettingsTable
         username,
         localeCode,
         useAmoledDark,
-        useDynamicColors,
         defaultHomeTab,
         usageHistoryWeeks,
         leftEmergencyPasses,
@@ -2594,7 +2583,7 @@ class $DigitoxSettingsTableTable extends DigitoxSettingsTable
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'mindful_settings_table';
+  static const String $name = 'nlp_digitox_settings_table';
   @override
   VerificationContext validateIntegrity(Insertable<DigitoxSettings> instance,
       {bool isInserting = false}) {
@@ -2624,12 +2613,6 @@ class $DigitoxSettingsTableTable extends DigitoxSettingsTable
           _useAmoledDarkMeta,
           useAmoledDark.isAcceptableOrUnknown(
               data['use_amoled_dark']!, _useAmoledDarkMeta));
-    }
-    if (data.containsKey('use_dynamic_colors')) {
-      context.handle(
-          _useDynamicColorsMeta,
-          useDynamicColors.isAcceptableOrUnknown(
-              data['use_dynamic_colors']!, _useDynamicColorsMeta));
     }
     if (data.containsKey('usage_history_weeks')) {
       context.handle(
@@ -2683,8 +2666,6 @@ class $DigitoxSettingsTableTable extends DigitoxSettingsTable
           .read(DriftSqlType.string, data['${effectivePrefix}locale_code'])!,
       useAmoledDark: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}use_amoled_dark'])!,
-      useDynamicColors: attachedDatabase.typeMapping.read(
-          DriftSqlType.bool, data['${effectivePrefix}use_dynamic_colors'])!,
       defaultHomeTab: $DigitoxSettingsTableTable.$converterdefaultHomeTab
           .fromSql(attachedDatabase.typeMapping.read(
               DriftSqlType.int, data['${effectivePrefix}default_home_tab'])!),
@@ -2732,9 +2713,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
   /// Flag indicating if to use pure amoled black color for dark theme
   final bool useAmoledDark;
 
-  /// Flag indicating if to use wallpaper colors for themes
-  final bool useDynamicColors;
-
   /// Default initial home tab
   final DefaultHomeTab defaultHomeTab;
 
@@ -2760,7 +2738,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
       required this.username,
       required this.localeCode,
       required this.useAmoledDark,
-      required this.useDynamicColors,
       required this.defaultHomeTab,
       required this.usageHistoryWeeks,
       required this.leftEmergencyPasses,
@@ -2779,7 +2756,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
     map['username'] = Variable<String>(username);
     map['locale_code'] = Variable<String>(localeCode);
     map['use_amoled_dark'] = Variable<bool>(useAmoledDark);
-    map['use_dynamic_colors'] = Variable<bool>(useDynamicColors);
     {
       map['default_home_tab'] = Variable<int>($DigitoxSettingsTableTable
           .$converterdefaultHomeTab
@@ -2801,7 +2777,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
       username: Value(username),
       localeCode: Value(localeCode),
       useAmoledDark: Value(useAmoledDark),
-      useDynamicColors: Value(useDynamicColors),
       defaultHomeTab: Value(defaultHomeTab),
       usageHistoryWeeks: Value(usageHistoryWeeks),
       leftEmergencyPasses: Value(leftEmergencyPasses),
@@ -2822,7 +2797,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
       username: serializer.fromJson<String>(json['username']),
       localeCode: serializer.fromJson<String>(json['localeCode']),
       useAmoledDark: serializer.fromJson<bool>(json['useAmoledDark']),
-      useDynamicColors: serializer.fromJson<bool>(json['useDynamicColors']),
       defaultHomeTab: $DigitoxSettingsTableTable.$converterdefaultHomeTab
           .fromJson(serializer.fromJson<int>(json['defaultHomeTab'])),
       usageHistoryWeeks: serializer.fromJson<int>(json['usageHistoryWeeks']),
@@ -2845,7 +2819,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
       'username': serializer.toJson<String>(username),
       'localeCode': serializer.toJson<String>(localeCode),
       'useAmoledDark': serializer.toJson<bool>(useAmoledDark),
-      'useDynamicColors': serializer.toJson<bool>(useDynamicColors),
       'defaultHomeTab': serializer.toJson<int>($DigitoxSettingsTableTable
           .$converterdefaultHomeTab
           .toJson(defaultHomeTab)),
@@ -2864,7 +2837,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
           String? username,
           String? localeCode,
           bool? useAmoledDark,
-          bool? useDynamicColors,
           DefaultHomeTab? defaultHomeTab,
           int? usageHistoryWeeks,
           int? leftEmergencyPasses,
@@ -2878,7 +2850,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
         username: username ?? this.username,
         localeCode: localeCode ?? this.localeCode,
         useAmoledDark: useAmoledDark ?? this.useAmoledDark,
-        useDynamicColors: useDynamicColors ?? this.useDynamicColors,
         defaultHomeTab: defaultHomeTab ?? this.defaultHomeTab,
         usageHistoryWeeks: usageHistoryWeeks ?? this.usageHistoryWeeks,
         leftEmergencyPasses: leftEmergencyPasses ?? this.leftEmergencyPasses,
@@ -2898,9 +2869,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
       useAmoledDark: data.useAmoledDark.present
           ? data.useAmoledDark.value
           : this.useAmoledDark,
-      useDynamicColors: data.useDynamicColors.present
-          ? data.useDynamicColors.value
-          : this.useDynamicColors,
       defaultHomeTab: data.defaultHomeTab.present
           ? data.defaultHomeTab.value
           : this.defaultHomeTab,
@@ -2930,7 +2898,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
           ..write('username: $username, ')
           ..write('localeCode: $localeCode, ')
           ..write('useAmoledDark: $useAmoledDark, ')
-          ..write('useDynamicColors: $useDynamicColors, ')
           ..write('defaultHomeTab: $defaultHomeTab, ')
           ..write('usageHistoryWeeks: $usageHistoryWeeks, ')
           ..write('leftEmergencyPasses: $leftEmergencyPasses, ')
@@ -2949,7 +2916,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
       username,
       localeCode,
       useAmoledDark,
-      useDynamicColors,
       defaultHomeTab,
       usageHistoryWeeks,
       leftEmergencyPasses,
@@ -2966,7 +2932,6 @@ class DigitoxSettings extends DataClass implements Insertable<DigitoxSettings> {
           other.username == this.username &&
           other.localeCode == this.localeCode &&
           other.useAmoledDark == this.useAmoledDark &&
-          other.useDynamicColors == this.useDynamicColors &&
           other.defaultHomeTab == this.defaultHomeTab &&
           other.usageHistoryWeeks == this.usageHistoryWeeks &&
           other.leftEmergencyPasses == this.leftEmergencyPasses &&
@@ -2982,7 +2947,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
   final Value<String> username;
   final Value<String> localeCode;
   final Value<bool> useAmoledDark;
-  final Value<bool> useDynamicColors;
   final Value<DefaultHomeTab> defaultHomeTab;
   final Value<int> usageHistoryWeeks;
   final Value<int> leftEmergencyPasses;
@@ -2996,7 +2960,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
     this.username = const Value.absent(),
     this.localeCode = const Value.absent(),
     this.useAmoledDark = const Value.absent(),
-    this.useDynamicColors = const Value.absent(),
     this.defaultHomeTab = const Value.absent(),
     this.usageHistoryWeeks = const Value.absent(),
     this.leftEmergencyPasses = const Value.absent(),
@@ -3011,7 +2974,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
     this.username = const Value.absent(),
     this.localeCode = const Value.absent(),
     this.useAmoledDark = const Value.absent(),
-    this.useDynamicColors = const Value.absent(),
     this.defaultHomeTab = const Value.absent(),
     this.usageHistoryWeeks = const Value.absent(),
     this.leftEmergencyPasses = const Value.absent(),
@@ -3026,7 +2988,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
     Expression<String>? username,
     Expression<String>? localeCode,
     Expression<bool>? useAmoledDark,
-    Expression<bool>? useDynamicColors,
     Expression<int>? defaultHomeTab,
     Expression<int>? usageHistoryWeeks,
     Expression<int>? leftEmergencyPasses,
@@ -3041,7 +3002,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
       if (username != null) 'username': username,
       if (localeCode != null) 'locale_code': localeCode,
       if (useAmoledDark != null) 'use_amoled_dark': useAmoledDark,
-      if (useDynamicColors != null) 'use_dynamic_colors': useDynamicColors,
       if (defaultHomeTab != null) 'default_home_tab': defaultHomeTab,
       if (usageHistoryWeeks != null) 'usage_history_weeks': usageHistoryWeeks,
       if (leftEmergencyPasses != null)
@@ -3059,7 +3019,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
       Value<String>? username,
       Value<String>? localeCode,
       Value<bool>? useAmoledDark,
-      Value<bool>? useDynamicColors,
       Value<DefaultHomeTab>? defaultHomeTab,
       Value<int>? usageHistoryWeeks,
       Value<int>? leftEmergencyPasses,
@@ -3073,7 +3032,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
       username: username ?? this.username,
       localeCode: localeCode ?? this.localeCode,
       useAmoledDark: useAmoledDark ?? this.useAmoledDark,
-      useDynamicColors: useDynamicColors ?? this.useDynamicColors,
       defaultHomeTab: defaultHomeTab ?? this.defaultHomeTab,
       usageHistoryWeeks: usageHistoryWeeks ?? this.usageHistoryWeeks,
       leftEmergencyPasses: leftEmergencyPasses ?? this.leftEmergencyPasses,
@@ -3105,9 +3063,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
     }
     if (useAmoledDark.present) {
       map['use_amoled_dark'] = Variable<bool>(useAmoledDark.value);
-    }
-    if (useDynamicColors.present) {
-      map['use_dynamic_colors'] = Variable<bool>(useDynamicColors.value);
     }
     if (defaultHomeTab.present) {
       map['default_home_tab'] = Variable<int>($DigitoxSettingsTableTable
@@ -3141,7 +3096,6 @@ class DigitoxSettingsTableCompanion extends UpdateCompanion<DigitoxSettings> {
           ..write('username: $username, ')
           ..write('localeCode: $localeCode, ')
           ..write('useAmoledDark: $useAmoledDark, ')
-          ..write('useDynamicColors: $useDynamicColors, ')
           ..write('defaultHomeTab: $defaultHomeTab, ')
           ..write('usageHistoryWeeks: $usageHistoryWeeks, ')
           ..write('leftEmergencyPasses: $leftEmergencyPasses, ')
@@ -5329,8 +5283,7 @@ class $NotificationSettingsTableTable extends NotificationSettingsTable
           'schedules', aliasedName, false,
           type: DriftSqlType.string,
           requiredDuringInsert: false,
-          defaultValue:
-              Constant(jsonEncode(defaultNotificationSettingsModel.schedules)))
+          defaultValue: Constant(jsonEncode([])))
       .withConverter<List<NotificationSchedule>>(
           $NotificationSettingsTableTable.$converterschedules);
   @override
@@ -7367,7 +7320,6 @@ typedef $$DigitoxSettingsTableTableCreateCompanionBuilder
   Value<String> username,
   Value<String> localeCode,
   Value<bool> useAmoledDark,
-  Value<bool> useDynamicColors,
   Value<DefaultHomeTab> defaultHomeTab,
   Value<int> usageHistoryWeeks,
   Value<int> leftEmergencyPasses,
@@ -7383,7 +7335,6 @@ typedef $$DigitoxSettingsTableTableUpdateCompanionBuilder
   Value<String> username,
   Value<String> localeCode,
   Value<bool> useAmoledDark,
-  Value<bool> useDynamicColors,
   Value<DefaultHomeTab> defaultHomeTab,
   Value<int> usageHistoryWeeks,
   Value<int> leftEmergencyPasses,
@@ -7420,10 +7371,6 @@ class $$DigitoxSettingsTableTableFilterComposer
 
   ColumnFilters<bool> get useAmoledDark => $composableBuilder(
       column: $table.useAmoledDark, builder: (column) => ColumnFilters(column));
-
-  ColumnFilters<bool> get useDynamicColors => $composableBuilder(
-      column: $table.useDynamicColors,
-      builder: (column) => ColumnFilters(column));
 
   ColumnWithTypeConverterFilters<DefaultHomeTab, DefaultHomeTab, int>
       get defaultHomeTab => $composableBuilder(
@@ -7478,10 +7425,6 @@ class $$DigitoxSettingsTableTableOrderingComposer
       column: $table.useAmoledDark,
       builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<bool> get useDynamicColors => $composableBuilder(
-      column: $table.useDynamicColors,
-      builder: (column) => ColumnOrderings(column));
-
   ColumnOrderings<int> get defaultHomeTab => $composableBuilder(
       column: $table.defaultHomeTab,
       builder: (column) => ColumnOrderings(column));
@@ -7532,9 +7475,6 @@ class $$DigitoxSettingsTableTableAnnotationComposer
 
   GeneratedColumn<bool> get useAmoledDark => $composableBuilder(
       column: $table.useAmoledDark, builder: (column) => column);
-
-  GeneratedColumn<bool> get useDynamicColors => $composableBuilder(
-      column: $table.useDynamicColors, builder: (column) => column);
 
   GeneratedColumnWithTypeConverter<DefaultHomeTab, int> get defaultHomeTab =>
       $composableBuilder(
@@ -7591,7 +7531,6 @@ class $$DigitoxSettingsTableTableTableManager extends RootTableManager<
             Value<String> username = const Value.absent(),
             Value<String> localeCode = const Value.absent(),
             Value<bool> useAmoledDark = const Value.absent(),
-            Value<bool> useDynamicColors = const Value.absent(),
             Value<DefaultHomeTab> defaultHomeTab = const Value.absent(),
             Value<int> usageHistoryWeeks = const Value.absent(),
             Value<int> leftEmergencyPasses = const Value.absent(),
@@ -7606,7 +7545,6 @@ class $$DigitoxSettingsTableTableTableManager extends RootTableManager<
             username: username,
             localeCode: localeCode,
             useAmoledDark: useAmoledDark,
-            useDynamicColors: useDynamicColors,
             defaultHomeTab: defaultHomeTab,
             usageHistoryWeeks: usageHistoryWeeks,
             leftEmergencyPasses: leftEmergencyPasses,
@@ -7621,7 +7559,6 @@ class $$DigitoxSettingsTableTableTableManager extends RootTableManager<
             Value<String> username = const Value.absent(),
             Value<String> localeCode = const Value.absent(),
             Value<bool> useAmoledDark = const Value.absent(),
-            Value<bool> useDynamicColors = const Value.absent(),
             Value<DefaultHomeTab> defaultHomeTab = const Value.absent(),
             Value<int> usageHistoryWeeks = const Value.absent(),
             Value<int> leftEmergencyPasses = const Value.absent(),
@@ -7636,7 +7573,6 @@ class $$DigitoxSettingsTableTableTableManager extends RootTableManager<
             username: username,
             localeCode: localeCode,
             useAmoledDark: useAmoledDark,
-            useDynamicColors: useDynamicColors,
             defaultHomeTab: defaultHomeTab,
             usageHistoryWeeks: usageHistoryWeeks,
             leftEmergencyPasses: leftEmergencyPasses,

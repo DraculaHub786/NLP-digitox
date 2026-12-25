@@ -9,7 +9,7 @@ class AppLocalizationsEl extends AppLocalizations {
   AppLocalizationsEl([String locale = 'el']) : super(locale);
 
   @override
-  String get mindful_tagline =>
+  String get nlp_digitox_tagline =>
       'Επικεντρωθείτε σε ό,τι έχει πραγματικά σημασία';
 
   @override
@@ -1464,13 +1464,6 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Χρήση καθαρού μαύρου χρώματος για το σκούρο θέμα.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Δυναμικά χρώματα';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Χρήση χρωμάτων συσκευής εάν υποστηρίζεται.';
 
   @override
   String get defaults_heading => 'Προεπιλογές';

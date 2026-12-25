@@ -8,6 +8,7 @@ import 'package:nlp_digitox/core/services/productivity_notification_service.dart
 import 'package:nlp_digitox/core/services/productivity_points_service.dart';
 import 'package:nlp_digitox/core/services/drift_db_service.dart';
 import 'package:nlp_digitox/core/services/method_channel_service.dart';
+import 'package:nlp_digitox/core/utils/habit_streak.dart';
 
 /// Service to handle daily resets of productivity items (habits and tasks)
 /// and check for incomplete items to send notifications
@@ -72,7 +73,9 @@ class ProductivityResetService {
       DateTime? lastResetDate;
       if (lastResetTimestamp != null) {
         lastResetDate = DateTime.fromMillisecondsSinceEpoch(lastResetTimestamp);
-        final lastResetDay = now.hour < resetHour 
+        // Use lastResetDate.hour (not now.hour!) so a reset run at 3 AM never
+        // causes the 4 AM reset later that morning to be skipped.
+        final lastResetDay = lastResetDate.hour < resetHour
             ? DateTime(lastResetDate.year, lastResetDate.month, lastResetDate.day - 1)
             : DateTime(lastResetDate.year, lastResetDate.month, lastResetDate.day);
 
@@ -107,38 +110,17 @@ class ProductivityResetService {
       bool hasChanges = false;
 
       final updatedHabits = habits.map((habit) {
-        final lastReset = habit.lastResetDate;
-        
-        // If never reset or last reset was before today
-        if (lastReset == null || 
-            DateTime(lastReset.year, lastReset.month, lastReset.day)
+        final reconciled = HabitStreak.reconcile(habit);
+        if (reconciled.completedToday != habit.completedToday ||
+            reconciled.streak != habit.streak ||
+            reconciled.completedDates.length != habit.completedDates.length ||
+            habit.lastResetDate == null ||
+            DateTime(habit.lastResetDate!.year, habit.lastResetDate!.month,
+                    habit.lastResetDate!.day)
                 .isBefore(today)) {
-          
-          // Calculate new streak
-          int newStreak = habit.streak;
-          
-          // If habit was not completed today (before reset), check yesterday
-          if (!habit.completedToday && habit.streak > 0) {
-            final yesterday = today.subtract(const Duration(days: 1));
-            final wasCompletedYesterday = habit.completedDates.any((date) =>
-                date.year == yesterday.year &&
-                date.month == yesterday.month &&
-                date.day == yesterday.day);
-            
-            if (!wasCompletedYesterday) {
-              newStreak = 0;
-              debugPrint('Habit "${habit.name}" streak reset to 0 (skipped yesterday)');
-            }
-          }
-
           hasChanges = true;
-          return habit.copyWith(
-            completedToday: false,
-            streak: newStreak,
-            lastResetDate: today,
-          );
+          return reconciled.copyWith(lastResetDate: today);
         }
-        
         return habit;
       }).toList();
 

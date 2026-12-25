@@ -85,14 +85,22 @@ class SessionNotificationsService {
   /// Whether a sync is in flight, so two triggers cannot interleave.
   bool _isSyncing = false;
 
+  /// How far ahead of "now" an immediately-due reminder is placed.
+  ///
+  /// Small, but non-zero: `flutter_local_notifications` needs a future
+  /// timestamp, and 0 would be raced by the scheduling call itself.
+  static const Duration immediateReminderGrace = Duration(seconds: 5);
+
   /// Picks the reminders worth scheduling, soonest first.
   ///
   /// Pure and static so it can be tested directly. The rules, in order:
   ///   * a session already past its start time is dropped — there is nothing
   ///     left to remind about;
-  ///   * a reminder whose fire time has already passed is dropped too, because
-  ///     the OS would either fire it immediately or discard it, and neither is
-  ///     a reminder;
+  ///   * a session that starts sooner than [lead] is still kept, with its
+  ///     reminder clamped to "now" (+ [immediateReminderGrace]): the sheet
+  ///     allows a session as soon as `minScheduleLead` (5 min), which is inside
+  ///     the 10-minute lead, and dropping those left the user with no reminder
+  ///     at all for an imminent session;
   ///   * reminders are ordered by fire time, so the soonest survive the cap;
   ///   * at most [limit] are kept, because each pending notification is an OS
   ///     alarm and an unbounded set is a battery problem.
@@ -112,8 +120,14 @@ class SessionNotificationsService {
       for (final entry in entries) {
         if (!entry.startsAt.isAfter(now)) continue;
 
-        final fireAt = entry.startsAt.subtract(lead);
-        if (!fireAt.isAfter(now)) continue;
+        // A session booked inside the lead window is allowed (the sheet's
+        // minimum is `minScheduleLead`, 5 min) but its 10-minute reminder time
+        // is already in the past. Dropping it left the user with nothing to
+        // hear at all, so clamp it: remind as soon as the OS can deliver.
+        final desiredFireAt = entry.startsAt.subtract(lead);
+        final fireAt = desiredFireAt.isAfter(now)
+            ? desiredFireAt
+            : now.add(immediateReminderGrace);
 
         reminders.add(
           GroupSessionReminder(

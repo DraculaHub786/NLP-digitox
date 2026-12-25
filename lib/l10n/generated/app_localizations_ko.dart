@@ -9,7 +9,7 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
-  String get mindful_tagline => '진정으로 중요한 것에 집중하세요';
+  String get nlp_digitox_tagline => '진정으로 중요한 것에 집중하세요';
 
   @override
   String get unlock_button_label => '잠금 해제';
@@ -1391,12 +1391,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get amoled_dark_tile_subtitle => '어두운 테마에는 순수한 검정색을 사용합니다.';
-
-  @override
-  String get dynamic_colors_tile_title => '동적 색상';
-
-  @override
-  String get dynamic_colors_tile_subtitle => '지원되는 경우 장치 색상을 사용하십시오.';
 
   @override
   String get defaults_heading => '기본값';

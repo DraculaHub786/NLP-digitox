@@ -6,6 +6,7 @@ import 'package:nlp_digitox/config/design_tokens.dart';
 import 'package:nlp_digitox/core/extensions/ext_date_time.dart';
 import 'package:nlp_digitox/core/extensions/ext_duration.dart';
 import 'package:nlp_digitox/core/extensions/ext_int.dart';
+import 'package:nlp_digitox/core/utils/data_size_format.dart';
 import 'package:nlp_digitox/core/utils/date_time_utils.dart';
 import 'package:nlp_digitox/providers/notifications/today_notifications_count_provider.dart';
 import 'package:nlp_digitox/providers/usage/device_unlock_count_provider.dart';
@@ -184,6 +185,12 @@ class ModernGlanceGrid extends ConsumerWidget {
     final mobileData = todayUsage?.mobileData ?? 0;
     final wifiData = todayUsage?.wifiData ?? 0;
 
+    // One unit rule for both figures. Mobile used to be hard-wired to MB
+    // (`/1024`) and WiFi to GB (`/1024/1024`), so the same size showed in two
+    // units on one screen.
+    final mobileDataFmt = formatDataKb(mobileData);
+    final wifiDataFmt = formatDataKb(wifiData);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = 10.0;
@@ -200,12 +207,14 @@ class ModernGlanceGrid extends ConsumerWidget {
           children: [
             _ModernMiniCard(
               title: 'Mobile Data',
-              value: '${(mobileData / 1024).toStringAsFixed(1)} MB',
+              value: mobileDataFmt.value,
+              unit: mobileDataFmt.unit,
               icon: FluentIcons.cellular_data_1_20_filled,
             ),
             _ModernMiniCard(
               title: 'WiFi Data',
-              value: '${(wifiData / 1024 / 1024).toStringAsFixed(1)} GB',
+              value: wifiDataFmt.value,
+              unit: wifiDataFmt.unit,
               icon: FluentIcons.wifi_1_20_regular,
             ),
             _ModernMiniCard(
@@ -228,12 +237,17 @@ class ModernGlanceGrid extends ConsumerWidget {
 class _ModernMiniCard extends StatelessWidget {
   final String title;
   final String value;
+
+  /// Unit shown next to [value] (`MB` / `GB`) in a smaller weight. Null for
+  /// the plain counts (unlocks, notifications) that have no unit.
+  final String? unit;
   final IconData icon;
 
   const _ModernMiniCard({
     required this.title,
     required this.value,
     required this.icon,
+    this.unit,
   });
 
   @override
@@ -272,11 +286,27 @@ class _ModernMiniCard extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: StyledText(
-                    value,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      StyledText(
+                        value,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: colorScheme.onSurface,
+                      ),
+                      if (unit != null) ...[
+                        const SizedBox(width: 3),
+                        StyledText(
+                          unit!,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface.withValues(alpha: 0.75),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],

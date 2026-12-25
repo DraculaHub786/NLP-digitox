@@ -38,14 +38,13 @@ class PermissionsModel {
   /// nudge instead of a full re-permission prompt.
   final bool isAccessibilityServicePaused;
 
-  /// Indicates whether the Admin permission is granted.
-  final bool haveAdminPermission;
-
-  /// Indicates whether Device Admin permission was previously granted but has
-  /// been silently revoked by the OEM. Set by the keep-alive heartbeat on the
-  /// native side when it detects admin went from active to inactive.
-  /// When true, the UI should show a lightweight one-tap re-enable nudge.
-  final bool isDeviceAdminRevoked;
+  /// Whether tamper protection is switched on.
+  ///
+  /// Renamed from `haveAdminPermission`: there is no Device Admin role behind
+  /// this any more — holding one made banking apps flag the device — just a
+  /// stored preference plus an accessibility screen guard. The user-facing
+  /// meaning is unchanged, so the UI did not have to change.
+  final bool haveTamperProtection;
 
   /// Whether at least one native permission probe *threw* during the last read.
   ///
@@ -76,8 +75,7 @@ class PermissionsModel {
     this.haveNotificationAccessPermission = true,
     this.isAccessibilityServiceActive = true,
     this.isAccessibilityServicePaused = false,
-    this.haveAdminPermission = true,
-    this.isDeviceAdminRevoked = false,
+    this.haveTamperProtection = false,
     this.permissionFetchFailed = false,
   });
 
@@ -133,8 +131,7 @@ class PermissionsModel {
     bool? haveNotificationAccessPermission,
     bool? isAccessibilityServiceActive,
     bool? isAccessibilityServicePaused,
-    bool? haveAdminPermission,
-    bool? isDeviceAdminRevoked,
+    bool? haveTamperProtection,
     bool? permissionFetchFailed,
   }) {
     return PermissionsModel(
@@ -158,8 +155,8 @@ class PermissionsModel {
           isAccessibilityServiceActive ?? this.isAccessibilityServiceActive,
       isAccessibilityServicePaused:
           isAccessibilityServicePaused ?? this.isAccessibilityServicePaused,
-      haveAdminPermission: haveAdminPermission ?? this.haveAdminPermission,
-      isDeviceAdminRevoked: isDeviceAdminRevoked ?? this.isDeviceAdminRevoked,
+      haveTamperProtection:
+          haveTamperProtection ?? this.haveTamperProtection,
       permissionFetchFailed:
           permissionFetchFailed ?? this.permissionFetchFailed,
     );
@@ -189,8 +186,7 @@ class PermissionsModel {
             haveNotificationAccessPermission &&
         other.isAccessibilityServiceActive == isAccessibilityServiceActive &&
         other.isAccessibilityServicePaused == isAccessibilityServicePaused &&
-        other.haveAdminPermission == haveAdminPermission &&
-        other.isDeviceAdminRevoked == isDeviceAdminRevoked &&
+        other.haveTamperProtection == haveTamperProtection &&
         other.permissionFetchFailed == permissionFetchFailed;
   }
 
@@ -207,8 +203,7 @@ class PermissionsModel {
         haveNotificationAccessPermission,
         isAccessibilityServiceActive,
         isAccessibilityServicePaused,
-        haveAdminPermission,
-        isDeviceAdminRevoked,
+        haveTamperProtection,
         permissionFetchFailed,
       ]);
 }

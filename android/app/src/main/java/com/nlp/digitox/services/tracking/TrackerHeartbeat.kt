@@ -3,6 +3,8 @@ package com.nlp.digitox.services.tracking
 import android.content.Context
 import android.util.Log
 import com.nlp.digitox.helpers.device.TrackingHealth
+import com.nlp.digitox.nudge.NudgeEngine
+import com.nlp.digitox.services.accessibility.AccessibilityHealer
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -26,7 +28,10 @@ import java.util.concurrent.TimeUnit
  * threshold, so a healthy service refreshes the timestamp long before a gap
  * could be recorded. Only a genuinely dead process lets it go stale.
  */
-class TrackerHeartbeat(private val context: Context) {
+class TrackerHeartbeat(
+    private val context: Context,
+    private val onBeat: (() -> Unit)? = null,
+) {
 
     companion object {
         private const val TAG = "Digitox.TrackerHeartbeat"
@@ -95,6 +100,37 @@ class TrackerHeartbeat(private val context: Context) {
             TrackingHealth.markHeartbeat(context.applicationContext)
         } catch (e: Exception) {
             Log.w(TAG, "beat: heartbeat write failed (non-fatal)", e)
+        }
+
+        // The accessibility grant is also repaired here, not only from the
+        // ContentObserver and the 10-minute keep-alive alarm: an OEM cleaner can
+        // revoke it while the process is frozen, in which case the observer
+        // never fires. A 5-minute heartbeat bounds how long blocking can stay
+        // dead, and `healIfLost` is a no-op when the grant is healthy.
+        try {
+            AccessibilityHealer.healIfLost(context.applicationContext)
+        } catch (e: Exception) {
+            Log.w(TAG, "beat: accessibility heal failed (non-fatal)", e)
+        }
+
+        // Verify fallback UsageStats polling is alive whenever Accessibility is
+        // disconnected — recovers from any missed unbind/disconnect broadcast.
+        try {
+            onBeat?.invoke()
+        } catch (e: Exception) {
+            Log.w(TAG, "beat: liveness callback failed (non-fatal)", e)
+        }
+
+        // The same tick drives Digitox Buddy. Deliberate co-location: the nudge
+        // engine needs a process that is already awake, and this five-minute timer
+        // is the only one guaranteed to run whenever tracking does. It reads a
+        // pre-generated bank and touches no network, so a tick that decides not to
+        // nudge costs two preference reads.
+        try {
+            NudgeEngine.evaluate(context.applicationContext)
+        } catch (e: Exception) {
+            // A nudge is optional; a dead tracker service is not.
+            Log.w(TAG, "beat: nudge evaluation failed (non-fatal)", e)
         }
     }
 }

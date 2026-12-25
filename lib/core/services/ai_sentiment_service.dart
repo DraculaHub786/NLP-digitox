@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:nlp_digitox/config/api_keys.dart';
+import 'package:nlp_digitox/core/utils/data_size_format.dart';
 import 'package:nlp_digitox/models/ai_analysis_models.dart';
 import 'package:nlp_digitox/models/usage_model.dart';
 
@@ -304,8 +305,8 @@ Analyze the digital wellbeing sentiment of a user based on their smartphone usag
 
 Usage Data:
 - Screen Time: $screenTimeHours hours (Goal: $goalHours hours, $goalPercentage percent of goal)
-- Mobile Data: ${(todayUsage.mobileData / 1024).toStringAsFixed(1)} MB
-- WiFi Data: ${(todayUsage.wifiData / 1024).toStringAsFixed(1)} MB
+- Mobile Data: ${formatDataKbText(todayUsage.mobileData)}
+- WiFi Data: ${formatDataKbText(todayUsage.wifiData)}
 - Current Streak: ${streakDays ?? 0} days
 - Habits Completed: ${habitsCompleted ?? 0}
 - Tasks Completed: ${tasksCompleted ?? 0}

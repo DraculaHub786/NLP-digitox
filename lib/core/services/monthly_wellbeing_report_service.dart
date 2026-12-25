@@ -269,14 +269,22 @@ Format: Clean markdown with headers. Length: ~800-1200 words.''';
   }
 
   /// Every stored report, newest month first.
+  ///
+  /// The collection is read with a plain `get()` (default document-id order)
+  /// and sorted in Dart rather than with
+  /// `orderBy(FieldPath.documentId, descending: true)`. A descending order on
+  /// the document id requires a composite index that Firestore does not create
+  /// automatically, so the query failed with `failed-precondition` ("query
+  /// requires an index") for every user until the index was built by hand.
+  /// There is at most one document per month, so reading them all and sorting
+  /// locally is cheap and needs no deployed index.
   Future<List<MonthlyReport>> getAllReports(String userId) async {
     final snapshot = await FirebaseFirestore.instance
         .collection('users')
         .doc(userId)
         .collection(_reportsCollection)
-        .orderBy(FieldPath.documentId, descending: true)
         .get();
-    return snapshot.docs.map((doc) {
+    final reports = snapshot.docs.map((doc) {
       final data = doc.data();
       return MonthlyReport(
         monthKey: doc.id,
@@ -286,7 +294,18 @@ Format: Clean markdown with headers. Length: ~800-1200 words.''';
         averageScore: (data['averageScore'] as num?)?.toDouble() ?? 0.0,
       );
     }).toList();
+    return sortReportsNewestFirst(reports);
   }
+
+  /// Orders [reports] newest month first without mutating the input.
+  ///
+  /// `yyyy-MM` keys have a fixed width, so a plain string comparison sorts them
+  /// chronologically.
+  @visibleForTesting
+  static List<MonthlyReport> sortReportsNewestFirst(
+    List<MonthlyReport> reports,
+  ) =>
+      [...reports]..sort((a, b) => b.monthKey.compareTo(a.monthKey));
 }
 
 class MonthlyReport {

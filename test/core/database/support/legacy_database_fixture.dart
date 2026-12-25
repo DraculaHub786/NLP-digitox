@@ -17,8 +17,12 @@ import 'package:sqlite3/sqlite3.dart' as raw;
 ///    `Shape26` in both schemas) plus the pre-`dailyScreenTimeGoalSec`
 ///    `wellbeing_table` (`Shape19`), so drift runs 9 -> 10 and then 10 -> 11.
 void createLegacyDatabase(File file, {required int version}) {
-  if (version != 9 && version != 10) {
-    throw ArgumentError.value(version, 'version', 'only schema 9 and 10 exist');
+  if (version != 9 && version != 10 && version != 11) {
+    throw ArgumentError.value(
+      version,
+      'version',
+      'only schema 9, 10 and 11 exist',
+    );
   }
 
   final database = raw.sqlite3.open(file.path);
@@ -30,6 +34,11 @@ void createLegacyDatabase(File file, {required int version}) {
     // Schema 9's `wellbeing_table` (Shape19): no daily_screen_time_goal_sec.
     database.execute(_wellbeingTableV9Ddl);
     database.execute(_wellbeingRowInsert);
+  }
+
+  if (version == 11) {
+    database.execute(_legacySettingsTableV11Ddl);
+    database.execute(_legacySettingsRowInsert);
   }
 
   database.execute('PRAGMA user_version = $version');
@@ -82,3 +91,33 @@ const int legacyAllowedShortsTimeSec = 30 * 60;
 /// The default `from9To10` must give the newly added
 /// `daily_screen_time_goal_sec` column (4 hours, in seconds).
 const int dailyScreenTimeGoalSecDefault = 4 * 60 * 60;
+
+/// Username stored in the v11 legacy settings row to verify v11 -> v12 keeps data.
+const String legacySettingsUsername = 'LegacyUser';
+
+/// Legacy v11 `mindful_settings_table` (renamed to `nlp_digitox_settings_table` in v12).
+const String _legacySettingsTableV11Ddl = '''
+  CREATE TABLE mindful_settings_table (
+    id INTEGER NOT NULL DEFAULT 0,
+    theme_mode INTEGER NOT NULL DEFAULT 0,
+    accent_color TEXT NOT NULL DEFAULT 'indigo',
+    username TEXT NOT NULL DEFAULT 'user',
+    locale_code TEXT NOT NULL DEFAULT 'en',
+    use_amoled_dark INTEGER NOT NULL DEFAULT 0
+      CHECK (use_amoled_dark IN (0, 1)),
+    use_dynamic_colors INTEGER NOT NULL DEFAULT 0
+      CHECK (use_dynamic_colors IN (0, 1)),
+    default_home_tab INTEGER NOT NULL DEFAULT 0,
+    usage_history_weeks INTEGER NOT NULL DEFAULT 4,
+    left_emergency_passes INTEGER NOT NULL DEFAULT 3,
+    last_emergency_used INTEGER NOT NULL DEFAULT -62135596800,
+    is_onboarding_done INTEGER NOT NULL DEFAULT 0
+      CHECK (is_onboarding_done IN (0, 1)),
+    app_version TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (id)
+  )
+''';
+
+const String _legacySettingsRowInsert =
+    "INSERT INTO mindful_settings_table (id, username, is_onboarding_done, app_version) "
+    "VALUES (0, '$legacySettingsUsername', 1, '1.3.0')";

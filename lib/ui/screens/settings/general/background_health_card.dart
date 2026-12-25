@@ -1,10 +1,13 @@
 // Copyright (c) 2026 NLP digitox
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nlp_digitox/config/design_tokens.dart';
 import 'package:nlp_digitox/core/services/method_channel_service.dart';
+import 'package:nlp_digitox/core/services/parental_password_service.dart';
 import 'package:nlp_digitox/core/utils/elapsed_time_format.dart';
+import 'package:nlp_digitox/core/utils/exit_reason_format.dart';
 import 'package:nlp_digitox/models/permissions_model.dart';
 import 'package:nlp_digitox/models/tracking_health_model.dart';
 import 'package:nlp_digitox/providers/system/permissions_provider.dart';
@@ -12,6 +15,7 @@ import 'package:nlp_digitox/providers/system/tracking_health_provider.dart';
 import 'package:nlp_digitox/ui/common/status_dot.dart';
 import 'package:nlp_digitox/ui/common/styled_text.dart';
 import 'package:nlp_digitox/ui/common/surface_card.dart';
+import 'package:nlp_digitox/ui/dialogs/parental_password_verify_dialog.dart';
 import 'package:nlp_digitox/ui/screens/settings/general/background_health_rows.dart';
 
 /// How long without a heartbeat counts as "tracking was down".
@@ -42,6 +46,99 @@ class _BackgroundHealthCardState extends ConsumerState<BackgroundHealthCard> {
   /// True while a settings screen is being opened. A second tap while the first
   /// round trip is in flight is ignored rather than queueing another launch.
   bool _isBusy = false;
+
+  /// Raw native snapshot from [MethodChannelService.getBackgroundHealth]
+  /// (protection tier, Device Owner state, suspended-app count, etc.).
+  Map<String, dynamic> _nativeHealth = const {};
+
+  static const String _kSelfHealCommand =
+      'adb shell pm grant com.nlp.digitox '
+      'android.permission.WRITE_SECURE_SETTINGS';
+  static const String _kDeviceOwnerCommand =
+      'adb shell dpm set-device-owner '
+      'com.nlp.digitox/.receivers.DeviceAdminReceiver';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNativeHealth();
+  }
+
+  Future<void> _loadNativeHealth() async {
+    try {
+      final snapshot = await MethodChannelService.instance.getBackgroundHealth();
+      if (mounted) setState(() => _nativeHealth = snapshot);
+    } catch (e) {
+      debugPrint('BackgroundHealthCard: native health read failed: $e');
+    }
+  }
+
+  Future<void> _copyCommand(String label, String command) async {
+    await Clipboard.setData(ClipboardData(text: command));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Copied $label command')),
+    );
+  }
+
+  Future<void> _applyHardening() async {
+    final ok = await MethodChannelService.instance.applyDeviceOwnerHardening();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Managed protection policies applied.'
+              : 'Some policies could not be applied on this device.',
+        ),
+      ),
+    );
+    await _loadNativeHealth();
+  }
+
+  Future<void> _releaseDeviceOwner() async {
+    final hasPassword = await ParentalPasswordService.instance.isPasswordSet();
+    if (!mounted) return;
+    if (hasPassword) {
+      final verified = await showParentalPasswordVerifyDialog(context: context);
+      if (!verified || !mounted) return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Release Managed Mode?'),
+        content: const Text(
+          'This removes uninstall and force-stop locks, unsuspends apps paused '
+          'by Digitox, and relinquishes Device Owner ownership.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Release'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final released = await MethodChannelService.instance.releaseDeviceOwner();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          released
+              ? 'Managed Mode released. Digitox can now be uninstalled.'
+              : 'Could not release Device Owner on this device.',
+        ),
+      ),
+    );
+    await _loadNativeHealth();
+  }
 
   /// Runs a permission/action call, then re-reads everything it could have
   /// changed: the user may have come back from Settings having granted it.
@@ -80,6 +177,7 @@ class _BackgroundHealthCardState extends ConsumerState<BackgroundHealthCard> {
     // The await above can outlive the widget (Settings closed, screen popped);
     // touching `ref` after dispose throws.
     if (mounted) ref.invalidate(trackingHealthProvider);
+    await _loadNativeHealth();
   }
 
   Future<void> _recheck() async {
@@ -130,6 +228,8 @@ class _BackgroundHealthCardState extends ConsumerState<BackgroundHealthCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _protectionModeSection(),
+          const Divider(height: Spacing.xl),
           _accessibilityRow(permissions),
           _batteryRow(permissions),
           _notificationRow(permissions),
@@ -149,6 +249,102 @@ class _BackgroundHealthCardState extends ConsumerState<BackgroundHealthCard> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _protectionModeSection() {
+    final isDeviceOwner = _nativeHealth['isDeviceOwner'] == true;
+    final canSelfHeal = _nativeHealth['canSelfHeal'] == true;
+    final uninstallBlocked = _nativeHealth['uninstallBlocked'] == true;
+    final userControlDisabled = _nativeHealth['userControlDisabled'] == true;
+    final suspendedCount = (_nativeHealth['suspendedCount'] as num?)?.toInt() ?? 0;
+
+    final String title;
+    final String status;
+    final StatusDotKind kind;
+    if (isDeviceOwner) {
+      title = 'Protection mode: Managed';
+      status = 'Device Owner active · '
+          'uninstall ${uninstallBlocked ? "locked" : "open"}, '
+          'force-stop ${userControlDisabled ? "locked" : "open"}, '
+          'suspended: $suspendedCount.'
+          '${canSelfHeal ? " Self-heal on." : ""}';
+      kind = StatusDotKind.good;
+    } else if (canSelfHeal) {
+      title = 'Protection mode: Self-healing';
+      status = 'Auto-restore active via WRITE_SECURE_SETTINGS.';
+      kind = StatusDotKind.good;
+    } else {
+      title = 'Protection mode: Basic';
+      status = 'No Device Owner or self-heal grant. Force-stop clears '
+          'Accessibility.';
+      kind = StatusDotKind.warn;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        HealthActionRow(
+          icon: isDeviceOwner
+              ? Icons.verified_user
+              : canSelfHeal
+                  ? Icons.health_and_safety
+                  : Icons.shield_outlined,
+          title: title,
+          status: status,
+          kind: kind,
+          fixLabel: isDeviceOwner ? 'Re-apply' : 'Copy ADB',
+          onFix: isDeviceOwner
+              ? () => _run(_applyHardening)
+              : () => _copyCommand(
+                    canSelfHeal ? 'Device Owner' : 'self-heal',
+                    canSelfHeal ? _kDeviceOwnerCommand : _kSelfHealCommand,
+                  ),
+        ),
+        if (!canSelfHeal)
+          Padding(
+            padding: const EdgeInsets.only(top: Spacing.xs),
+            child: StyledText(
+              'Self-heal (no reset): $_kSelfHealCommand',
+              fontSize: 11,
+              isSubtitle: true,
+              height: 1.4,
+            ),
+          ),
+        if (!isDeviceOwner)
+          Padding(
+            padding: const EdgeInsets.only(top: Spacing.xs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: StyledText(
+                    'Managed mode (fresh device): $_kDeviceOwnerCommand',
+                    fontSize: 11,
+                    isSubtitle: true,
+                    height: 1.4,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copy Device Owner command',
+                  onPressed: _isBusy
+                      ? null
+                      : () => _copyCommand('Device Owner', _kDeviceOwnerCommand),
+                  icon: const Icon(Icons.copy, size: 16),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+          ),
+        if (isDeviceOwner)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _isBusy ? null : () => _run(_releaseDeviceOwner),
+              child: const Text('Release Device Owner'),
+            ),
+          ),
+      ],
     );
   }
 
@@ -305,7 +501,9 @@ class _BackgroundHealthCardState extends ConsumerState<BackgroundHealthCard> {
       ),
       HealthFactRow(
         label: 'How the process last ended',
-        value: exitReason ?? 'Not recorded',
+        // The raw value is Android's own string ("stop com.nlp.digitox due to
+        // installPackage…"); map it to plain words before showing it.
+        value: friendlyExitReason(exitReason),
         kind: exitKind,
       ),
       if (outageToday > Duration.zero)

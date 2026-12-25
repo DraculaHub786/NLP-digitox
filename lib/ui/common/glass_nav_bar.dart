@@ -34,14 +34,19 @@ class GlassNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isAmoled = AmoledTheme.isEnabled(context);
 
-    // Tonal surface for the bar — near-black (#141414) in dark theme, light
-    // grey in light theme, per AccentPalette.
-    final barColor = AccentPalette.surface(isDark).withValues(alpha: 0.92);
-    final borderColor = (isDark
-            ? DesignPalette.darkGlassBorder
-            : DesignPalette.lightGlassBorder)
-        .withValues(alpha: 0.3);
+    // Tonal surface for the bar — elevated charcoal with crisp hairline border
+    // in AMOLED dark so it stays clearly visible above #000000.
+    final barColor = isAmoled
+        ? DesignPalette.amoledSurface.withValues(alpha: 0.96)
+        : AccentPalette.surface(isDark).withValues(alpha: 0.92);
+    final borderColor = isAmoled
+        ? DesignPalette.amoledBorder
+        : (isDark
+                ? DesignPalette.darkGlassBorder
+                : DesignPalette.lightGlassBorder)
+            .withValues(alpha: 0.3);
 
     return AnimatedSlide(
       offset: isVisible ? Offset.zero : const Offset(0, 1.4),
@@ -90,7 +95,8 @@ class GlassNavBar extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.w600);
                     final textPainter = TextPainter(
                       text: TextSpan(
-                        text: items[selectedIndex].label,
+                        text: items[selectedIndex.clamp(0, items.length - 1)]
+                            .label,
                         style: labelStyle,
                       ),
                       maxLines: 1,
@@ -214,7 +220,9 @@ class _PillNavButton extends StatelessWidget {
             // Match the highlight pill's width (see AnimatedPositioned's
             // `width: itemWidth - 6` above) rather than the full cell width,
             // so content can never render wider than the visible pill.
-            constraints: BoxConstraints(maxWidth: maxWidth - 6),
+            constraints: BoxConstraints(
+              maxWidth: (maxWidth - 6).clamp(0.0, double.infinity),
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

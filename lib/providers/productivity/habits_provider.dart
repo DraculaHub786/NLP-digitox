@@ -1,6 +1,7 @@
 // Copyright (c) 2026 NLP digitox
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nlp_digitox/core/utils/habit_streak.dart';
 import 'package:nlp_digitox/models/habit_model.dart';
 import 'package:nlp_digitox/core/services/productivity_service.dart';
 import 'package:nlp_digitox/core/services/productivity_points_service.dart';
@@ -16,8 +17,25 @@ class HabitsNotifier extends StateNotifier<AsyncValue<List<HabitModel>>> {
   Future<void> loadHabits() async {
     state = const AsyncValue.loading();
     try {
-      final habits = await _service.getHabits();
-      state = AsyncValue.data(habits);
+      final rawHabits = await _service.getHabits();
+      final now = DateTime.now();
+      var changed = false;
+      final reconciled = <HabitModel>[];
+
+      for (final habit in rawHabits) {
+        final next = HabitStreak.reconcile(habit, now: now);
+        if (next.completedToday != habit.completedToday ||
+            next.streak != habit.streak ||
+            next.completedDates.length != habit.completedDates.length) {
+          changed = true;
+        }
+        reconciled.add(next);
+      }
+
+      if (changed) {
+        await _service.saveHabits(reconciled);
+      }
+      state = AsyncValue.data(reconciled);
     } catch (e, stack) {
       state = AsyncValue.error(e, stack);
     }
@@ -51,42 +69,38 @@ class HabitsNotifier extends StateNotifier<AsyncValue<List<HabitModel>>> {
 
     final habit = habits[habitIndex];
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final todayUtc = HabitStreak.effectiveDay(now);
+    final todayLocal = DateTime(todayUtc.year, todayUtc.month, todayUtc.day);
 
-    final isCompletedToday = !habit.completedToday;
-    final updatedCompletedDates = List<DateTime>.from(habit.completedDates);
+    final currentlyCompleted = HabitStreak.isCompletedToday(
+      completedDates: habit.completedDates,
+      now: now,
+    );
+    final isCompletedToday = !currentlyCompleted;
 
+    // Normalize & deduplicate so duplicate entries or DST boundaries can never
+    // trap the streak at 1.
+    final updatedDates = HabitStreak.normalizeDates(habit.completedDates);
     if (isCompletedToday) {
-      updatedCompletedDates.add(today);
-    } else {
-      updatedCompletedDates.removeWhere((date) =>
-          date.year == today.year &&
-          date.month == today.month &&
-          date.day == today.day);
-    }
-    int newStreak = 0;
-    if (isCompletedToday) {
-      newStreak = 1;
-      final sortedDates = updatedCompletedDates.toList()..sort();
-      
-      for (int i = sortedDates.length - 2; i >= 0; i--) {
-        final currentDate = sortedDates[i + 1];
-        final previousDate = sortedDates[i];
-        final difference = currentDate.difference(previousDate).inDays;
-        
-        if (difference == 1) {
-          newStreak++;
-        } else {
-          break;
-        }
+      if (!updatedDates.contains(todayUtc)) {
+        updatedDates.add(todayUtc);
       }
+    } else {
+      updatedDates.remove(todayUtc);
     }
+
+    final newStreak = HabitStreak.currentStreak(
+      completedDates: updatedDates,
+      now: now,
+    );
 
     final updatedHabit = habit.copyWith(
       completedToday: isCompletedToday,
-      completedDates: updatedCompletedDates,
+      completedDates:
+          updatedDates.map((d) => DateTime(d.year, d.month, d.day)).toList(),
       streak: newStreak,
       lastCompletedDate: isCompletedToday ? now : habit.lastCompletedDate,
+      lastResetDate: todayLocal,
     );
 
     await updateHabit(updatedHabit);
