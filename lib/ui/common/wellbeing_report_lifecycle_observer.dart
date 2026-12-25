@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:nlp_digitox/core/services/screen_time_penalty_service.dart';
 import 'package:nlp_digitox/core/services/wellbeing_report_scheduler_service.dart';
 
 /// Owns the app-lifecycle half of [WellbeingReportSchedulerService].
@@ -64,6 +65,9 @@ class _WellbeingReportLifecycleObserverState
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     unawaited(WellbeingReportSchedulerService.instance.onAppResumed());
+    // Re-check 100% daily screen-time penalty whenever user returns to app
+    // so deductions land promptly once the AI Analysis goal is crossed.
+    unawaited(ScreenTimePenaltyService.evaluate());
   }
 
   @override

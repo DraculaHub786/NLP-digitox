@@ -9,7 +9,7 @@ class AppLocalizationsNo extends AppLocalizations {
   AppLocalizationsNo([String locale = 'no']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Fokuser på det som virkelig betyr noe';
+  String get nlp_digitox_tagline => 'Fokuser på det som virkelig betyr noe';
 
   @override
   String get unlock_button_label => 'Lås opp';
@@ -1447,13 +1447,6 @@ class AppLocalizationsNo extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Bruk ren svart farge for det mørke temaet.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dynamiske farger';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Bruk enhetsfarger hvis det støttes.';
 
   @override
   String get defaults_heading => 'Standarder';

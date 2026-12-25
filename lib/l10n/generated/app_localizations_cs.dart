@@ -9,7 +9,7 @@ class AppLocalizationsCs extends AppLocalizations {
   AppLocalizationsCs([String locale = 'cs']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Zaměřte se na to, na čem skutečně záleží';
+  String get nlp_digitox_tagline => 'Zaměřte se na to, na čem skutečně záleží';
 
   @override
   String get unlock_button_label => 'Odemknout';
@@ -1445,13 +1445,6 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Pro tmavé téma použijte čistě černou barvu.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dynamické barvy';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Použijte barvy zařízení, pokud jsou podporovány.';
 
   @override
   String get defaults_heading => 'Výchozí';

@@ -14,6 +14,7 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.nlp.digitox.generics.ServiceBinder
+import com.nlp.digitox.helpers.device.PackageSuspender
 import com.nlp.digitox.helpers.device.PermissionsHelper
 import com.nlp.digitox.helpers.device.TrackingHealth
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
@@ -249,6 +250,9 @@ object KeepAliveHelper {
             // possible does monitorAccessibilityService escalate.
             AccessibilityHealer.healIfLost(appContext)
             monitorAccessibilityService(appContext)
+
+            // Reconcile Managed Mode OS-suspended packages (no-op when not Device Owner).
+            PackageSuspender.reconcileOnBoot(appContext)
 
             // Evaluate Buddy here too, not only from the tracker heartbeat, so a
             // dead or unbound tracker does not silence it. Both paths share the

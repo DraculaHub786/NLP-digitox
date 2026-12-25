@@ -48,7 +48,8 @@ data class NudgeConfig(
     val streakDays: Int = 0,
 ) {
     companion object {
-        const val DEFAULT_MAX_PER_DAY = 4
+        const val DEFAULT_MAX_PER_DAY = 20
+        const val HARD_MAX_PER_DAY = 20
 
         /** Roast levels, matching the Dart enum order. */
         const val LEVEL_OFF = 0
@@ -63,7 +64,7 @@ data class NudgeConfig(
                 roastLevel = json.optInt("level", LEVEL_GENTLE)
                     .coerceIn(LEVEL_OFF, LEVEL_SAVAGE),
                 maxPerDay = json.optInt("maxPerDay", DEFAULT_MAX_PER_DAY)
-                    .coerceIn(0, 12),
+                    .coerceIn(0, HARD_MAX_PER_DAY),
                 memes = json.optBoolean("memes", true),
                 quietStartMin = json.optInt("quietStartMin", -1),
                 quietEndMin = json.optInt("quietEndMin", -1),
@@ -185,6 +186,16 @@ object NudgeStore {
 
     fun saveConfig(context: Context, raw: String) {
         SharedPrefsHelper.putString(context, KEY_CONFIG, raw)
+    }
+
+    /** Updates just `goalSec` inside the persisted nudge config without clobbering other settings. */
+    fun updateGoalSec(context: Context, goalSec: Int) {
+        if (goalSec <= 0) return
+        val existing = runCatching {
+            JSONObject(SharedPrefsHelper.getString(context, KEY_CONFIG, "{}"))
+        }.getOrElse { JSONObject() }
+        existing.put("goalSec", goalSec)
+        SharedPrefsHelper.putString(context, KEY_CONFIG, existing.toString())
     }
 
     fun state(context: Context, dayKey: String): NudgeState =

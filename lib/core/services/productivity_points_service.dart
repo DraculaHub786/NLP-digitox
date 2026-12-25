@@ -157,12 +157,18 @@ class ProductivityPointsService {
       await _markHabitPointsAwarded(habitId);
 
       if (showNotification) {
-        // Buddy first (a generated line that matches the day), and the plain
-        // "points earned" notification only if Buddy is off or at its cap.
-        await NudgeEvents.pointsEarned(
-          points: habitCompletionPoints,
-          category: 'completing habit "$habitName"',
-        );
+        final category = 'completing habit "$habitName"';
+        if (DateTime.now().hour >= 17) {
+          await NudgeEvents.eveningTaskWin(
+            points: habitCompletionPoints,
+            category: category,
+          );
+        } else {
+          await NudgeEvents.pointsEarned(
+            points: habitCompletionPoints,
+            category: category,
+          );
+        }
       }
 
       debugPrint('✅ Awarded $habitCompletionPoints points for completing habit: $habitName');
@@ -198,10 +204,18 @@ class ProductivityPointsService {
       await _markTaskPointsAwarded(taskId);
 
       if (showNotification) {
-        await NudgeEvents.pointsEarned(
-          points: taskCompletionPoints,
-          category: 'completing task "$taskTitle"',
-        );
+        final category = 'completing task "$taskTitle"';
+        if (DateTime.now().hour >= 17) {
+          await NudgeEvents.eveningTaskWin(
+            points: taskCompletionPoints,
+            category: category,
+          );
+        } else {
+          await NudgeEvents.pointsEarned(
+            points: taskCompletionPoints,
+            category: category,
+          );
+        }
       }
 
       debugPrint('✅ Awarded $taskCompletionPoints points for completing task: $taskTitle');

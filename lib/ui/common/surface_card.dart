@@ -33,48 +33,64 @@ class SurfaceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isAmoled = AmoledTheme.isEnabled(context);
     final scheme = Theme.of(context).colorScheme;
 
-    Color surface = useAccentSurface
-        ? AccentPalette.surface(isDark)
-        : (isDark ? DesignPalette.darkGlassFill : DesignPalette.lightGlassFill);
+    Color surface = isAmoled
+        ? (useAccentSurface
+            ? const Color(0xFF0A0A0A)
+            : DesignPalette.amoledSurface)
+        : (useAccentSurface
+            ? AccentPalette.surface(isDark)
+            : (isDark
+                ? DesignPalette.darkGlassFill
+                : DesignPalette.lightGlassFill));
 
     if (tint != null && !useAccentSurface) {
       surface = Color.alphaBlend(
-          tint!.withValues(alpha: isDark ? 0.08 : 0.05), surface);
+          tint!.withValues(alpha: isAmoled ? 0.06 : (isDark ? 0.08 : 0.05)),
+          surface);
     }
 
-    final shadows = switch (elevation) {
-      0 => <BoxShadow>[],
-      2 => [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.1 : 0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      _ => [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-    };
+    final shadows = isAmoled
+        ? <BoxShadow>[]
+        : switch (elevation) {
+            0 => <BoxShadow>[],
+            2 => [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.1 : 0.03),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            _ => [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+          };
 
-    final borderColor =
-        (isDark ? DesignPalette.darkGlassBorder : DesignPalette.lightGlassBorder)
+    final borderColor = isAmoled
+        ? DesignPalette.amoledBorder
+            .withValues(alpha: elevation == 0 ? 0.65 : 0.95)
+        : (isDark
+                ? DesignPalette.darkGlassBorder
+                : DesignPalette.lightGlassBorder)
             .withValues(alpha: elevation == 0 ? 0.2 : 0.4);
     final radius = BorderRadius.circular(borderRadius);
     final decoration = BoxDecoration(
       color: surface,
       borderRadius: radius,
-      border: showBorder ? Border.all(color: borderColor, width: 0.5) : null,
+      border: showBorder
+          ? Border.all(color: borderColor, width: isAmoled ? 0.75 : 0.5)
+          : null,
       boxShadow: shadows,
     );
 

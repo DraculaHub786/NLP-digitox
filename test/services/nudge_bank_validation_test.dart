@@ -138,9 +138,25 @@ void main() {
       final kept = run([
         line(body: '{pct}% in {topApp}, {minutes} min of {shortsMin}.'),
         line(body: 'You earned {points} points. {streak}-day streak!'),
+        line(
+          trigger: 'USAGE_50',
+          body: '{pct}% already used and it is only {timeOfDay}.',
+        ),
+        line(
+          trigger: 'EVENING_TASK_WIN',
+          tone: 'celebrate',
+          title: 'Takk se wapas!',
+          body: 'Maut ko chhu ke takk se wapas! +{points} pts.',
+        ),
+        line(
+          trigger: 'LATE_NIGHT_SCROLL',
+          tone: 'playful',
+          title: 'So ja bhai!',
+          body: '{topApp} ({appCategory}) can wait till morning, it is {timeOfDay}.',
+        ),
       ]);
 
-      expect(kept, hasLength(2));
+      expect(kept, hasLength(5));
     });
 
     test('rejects an unknown token so no placeholder reaches the user', () {

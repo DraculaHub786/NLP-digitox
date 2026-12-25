@@ -16,6 +16,7 @@ import com.nlp.digitox.helpers.AlarmTasksSchedulingHelper.scheduleBedtimeRoutine
 import com.nlp.digitox.helpers.AlarmTasksSchedulingHelper.scheduleNotificationBatchTask
 import com.nlp.digitox.helpers.device.BackgroundHealth
 import com.nlp.digitox.helpers.device.DeviceAppsHelper.getDeviceAppInfos
+import com.nlp.digitox.helpers.device.DeviceOwnerHardening
 import com.nlp.digitox.helpers.device.NewActivitiesLaunchHelper
 import com.nlp.digitox.helpers.device.NotificationHelper
 import com.nlp.digitox.helpers.device.OemKeepAlive
@@ -274,10 +275,17 @@ class FgMethodCallHandler(
 
             "updateWellBeingSettings" -> {
                 // NOTE: Only updating shared prefs because accessibility service have onSharedPrefsChange listener registered which will eventually reload needed data
-                SharedPrefsHelper.getSetWellBeingSettings(
-                    context,
-                    call.arguments() ?: ""
-                )
+                val raw = call.arguments<String>() ?: ""
+                SharedPrefsHelper.getSetWellBeingSettings(context, raw)
+                // Mirror dailyScreenTimeGoalSec into NudgeStore immediately so
+                // reminders adapt as soon as the user adjusts their goal under
+                // Settings -> AI Analysis instead of staying on a stale 4h value.
+                runCatching {
+                    val goalSec = org.json.JSONObject(raw).optInt("dailyScreenTimeGoalSec", 0)
+                    if (goalSec > 0) {
+                        NudgeStore.updateGoalSec(context, goalSec)
+                    }
+                }
                 result.success(true)
             }
 
@@ -472,6 +480,26 @@ class FgMethodCallHandler(
                 result.success(AccessibilityHealer.healIfLost(context))
             }
 
+            /// Managed Mode (Device Owner) surface. All methods are safe no-ops
+            /// returning false when not provisioned as Device Owner.
+            "isDeviceOwner" -> {
+                result.success(DeviceOwnerHardening.isDeviceOwner(context))
+            }
+
+            "applyDeviceOwnerHardening" -> {
+                val lockDebugging = call.argument<Boolean>("lockDebugging") ?: false
+                result.success(DeviceOwnerHardening.applyIfDeviceOwner(context, lockDebugging))
+            }
+
+            "releaseDeviceOwner" -> {
+                result.success(DeviceOwnerHardening.release(context))
+            }
+
+            "setPrivateDnsFilter" -> {
+                val host = call.argument<String>("host")
+                result.success(DeviceOwnerHardening.setPrivateDnsFilter(context, host))
+            }
+
             "getTrackingGaps" -> {
                 result.success(TrackingHealth.gapsJson(context))
             }
@@ -587,6 +615,19 @@ class FgMethodCallHandler(
             // attached. These methods are the entire hand-over surface, which is why
             // there is no "generate a nudge" call here: delivery must never need the
             // network or a running Flutter isolate.
+
+            "getClientConfig" -> {
+                result.success(
+                    mapOf(
+                        "GROQ_API_KEY" to BuildConfig.GROQ_API_KEY,
+                        "GEMINI_API_KEY" to BuildConfig.GEMINI_API_KEY,
+                        "CLOUDINARY_CLOUD_NAME" to BuildConfig.CLOUDINARY_CLOUD_NAME,
+                        "CLOUDINARY_UPLOAD_PRESET" to BuildConfig.CLOUDINARY_UPLOAD_PRESET,
+                        "CLOUDINARY_CLEANUP_WEBHOOK_URL" to BuildConfig.CLOUDINARY_CLEANUP_WEBHOOK_URL,
+                        "SESSION_COMPLETE_WEBHOOK_URL" to BuildConfig.SESSION_COMPLETE_WEBHOOK_URL,
+                    ),
+                )
+            }
 
             "saveNudgeBank" -> {
                 NudgeStore.saveBank(context, call.arguments() ?: "", System.currentTimeMillis())

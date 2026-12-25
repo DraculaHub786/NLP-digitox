@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:nlp_digitox/core/constants/screen_time_penalty.dart';
+import 'package:nlp_digitox/core/services/drift_db_service.dart';
 import 'package:nlp_digitox/core/services/firebase_auth_service.dart';
 import 'package:nlp_digitox/core/services/leaderboard_service.dart';
 import 'package:nlp_digitox/core/services/method_channel_service.dart';
@@ -41,12 +42,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// All three are idempotent: the day marker in Firestore means at most one
 /// deduction per scoring day, whatever fires and however often.
 abstract final class ScreenTimePenaltyService {
-  /// How often [startMonitor] re-checks.
-  ///
-  /// Six hours matches the leaderboard's streak timer: both read the same usage
-  /// figure, so there is no value in checking one more often than the other. It
-  /// only bounds how *late* a deduction can land, never how many apply.
-  static const Duration monitorInterval = Duration(hours: 6);
+  /// How often [startMonitor] re-checks while the app is open.
+  static const Duration monitorInterval = Duration(minutes: 30);
 
   static Timer? _monitor;
 
@@ -58,12 +55,31 @@ abstract final class ScreenTimePenaltyService {
   static void startMonitor() {
     _monitor?.cancel();
     _monitor = Timer.periodic(monitorInterval, (_) => evaluate());
-    debugPrint('ScreenTimePenaltyService: monitor started (6h interval)');
+    debugPrint('ScreenTimePenaltyService: monitor started (30m interval)');
   }
 
   static void stopMonitor() {
     _monitor?.cancel();
     _monitor = null;
+  }
+
+  /// Reads the user's configured daily screen-time goal from Drift (set under
+  /// Settings -> AI Analysis), falling back to [ScreenTimePenalty.thresholdSeconds]
+  /// if unset or unavailable.
+  static Future<int> _loadThresholdSeconds(int? overrideSeconds) async {
+    if (overrideSeconds != null && overrideSeconds > 0) return overrideSeconds;
+    try {
+      final wellbeing = await DriftDbService.instance.driftDb.uniqueRecordsDao
+          .loadWellBeingSettings();
+      if (wellbeing.dailyScreenTimeGoalSec > 0) {
+        return wellbeing.dailyScreenTimeGoalSec;
+      }
+    } catch (e) {
+      debugPrint(
+        'ScreenTimePenaltyService._loadThresholdSeconds fallback: $e',
+      );
+    }
+    return ScreenTimePenalty.thresholdSeconds;
   }
 
   /// Settle the previous scoring day, then check the current one.
@@ -72,7 +88,10 @@ abstract final class ScreenTimePenaltyService {
   /// caller is usually asking about. The catch-up's own result is folded in:
   /// if it deducted and today was already settled, the result is
   /// [PenaltyOutcome.applied].
-  static Future<PenaltyOutcome> evaluate({DateTime? now}) async {
+  static Future<PenaltyOutcome> evaluate({
+    DateTime? now,
+    int? thresholdSecondsOverride,
+  }) async {
     try {
       if (FirebaseAuthService.instance.userId == null) {
         return PenaltyOutcome.skippedNoUser;
@@ -80,6 +99,8 @@ abstract final class ScreenTimePenaltyService {
 
       final at = now ?? DateTime.now();
       final prefs = await SharedPreferences.getInstance();
+      final thresholdSeconds =
+          await _loadThresholdSeconds(thresholdSecondsOverride);
 
       final todayStart = effectiveDayStart(at);
       final todayKey = dayKeyFor(at);
@@ -101,6 +122,7 @@ abstract final class ScreenTimePenaltyService {
           dayKey: previousKey,
           windowStart: previousStart,
           windowEnd: todayStart,
+          thresholdSeconds: thresholdSeconds,
         );
         if (settled == PenaltyOutcome.failed) return PenaltyOutcome.failed;
       }
@@ -122,6 +144,7 @@ abstract final class ScreenTimePenaltyService {
         dayKey: todayKey,
         windowStart: todayStart,
         windowEnd: at,
+        thresholdSeconds: thresholdSeconds,
       );
     } catch (e) {
       debugPrint('ScreenTimePenaltyService.evaluate: $e');
@@ -139,12 +162,13 @@ abstract final class ScreenTimePenaltyService {
     required String dayKey,
     required DateTime windowStart,
     required DateTime windowEnd,
+    required int thresholdSeconds,
   }) async {
     final seconds = await _measureSeconds(windowStart, windowEnd);
     if (seconds == null) {
       return PenaltyOutcome.skippedNoUsageData;
     }
-    if (seconds <= ScreenTimePenalty.thresholdSeconds) {
+    if (seconds <= thresholdSeconds) {
       return PenaltyOutcome.underThreshold;
     }
 

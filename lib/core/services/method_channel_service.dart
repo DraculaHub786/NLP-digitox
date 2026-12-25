@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:nlp_digitox/config/api_keys.dart';
 import 'package:nlp_digitox/core/database/app_database.dart';
 import 'package:nlp_digitox/models/usage_model.dart';
 import 'package:nlp_digitox/models/app_info.dart';
@@ -44,6 +45,23 @@ class MethodChannelService {
 
     /// Load information about the device
     _deviceInfo = await MethodChannelService.instance.getDeviceInfo();
+
+    /// Seed client-safe keys from Android BuildConfig (which reads root `.env`
+    /// at build time) so plain `flutter run` works with zero extra flags.
+    await loadClientConfig();
+  }
+
+  /// Fetches client-safe BuildConfig keys from native (best-effort).
+  Future<void> loadClientConfig() async {
+    try {
+      final raw = await _methodChannel
+          .invokeMapMethod<String, String>('getClientConfig');
+      if (raw != null && raw.isNotEmpty) {
+        ApiKeys.setNativeDefaults(raw);
+      }
+    } catch (e) {
+      debugPrint('MethodChannelService.loadClientConfig skipped: $e');
+    }
   }
 
   // ===========================================================================================
@@ -218,6 +236,7 @@ class MethodChannelService {
         jsonEncode(
           {
             "allowedShortsTimeSec": wellBeingSettings.allowedShortsTimeSec,
+            "dailyScreenTimeGoalSec": wellBeingSettings.dailyScreenTimeGoalSec,
             "blockNsfwSites": wellBeingSettings.blockNsfwSites,
             "blockedFeatures":
                 wellBeingSettings.blockedFeatures.map((e) => e.name).toList(),
@@ -433,6 +452,31 @@ class MethodChannelService {
   /// returns false otherwise, in which case the user must re-enable it by hand.
   Future<bool> healAccessibilityGrant() async =>
       await _methodChannel.invokeMethod('healAccessibilityGrant') ?? false;
+
+  /// Whether this app is actively provisioned as the device's Device Owner
+  /// (Managed Mode).
+  Future<bool> isDeviceOwner() async =>
+      await _methodChannel.invokeMethod('isDeviceOwner') ?? false;
+
+  /// Re-applies Managed Mode OS hardening (uninstall block, force-stop block,
+  /// permitted accessibility services, safe-boot/reset/add-user restrictions).
+  /// Safe no-op returning false when not Device Owner.
+  Future<bool> applyDeviceOwnerHardening({bool lockDebugging = false}) async =>
+      await _methodChannel.invokeMethod('applyDeviceOwnerHardening', {
+        'lockDebugging': lockDebugging,
+      }) ??
+      false;
+
+  /// Releases all Managed Mode restrictions, unsuspends apps suspended by
+  /// Digitox, and relinquishes Device Owner ownership.
+  Future<bool> releaseDeviceOwner() async =>
+      await _methodChannel.invokeMethod('releaseDeviceOwner') ?? false;
+
+  /// Sets system-wide Private DNS host filtering (API 29+) in Managed Mode.
+  /// Pass null/empty to revert to default opportunistic DNS.
+  Future<bool> setPrivateDnsFilter(String? host) async =>
+      await _methodChannel.invokeMethod('setPrivateDnsFilter', {'host': host}) ??
+      false;
 
   /// Opens the OEM-specific "background / auto-start" settings screen when the
   /// manufacturer has one. Returns false when there is nothing OEM-specific to

@@ -9,7 +9,7 @@ class AppLocalizationsFi extends AppLocalizations {
   AppLocalizationsFi([String locale = 'fi']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Keskity siihen, mikä todella merkitsee';
+  String get nlp_digitox_tagline => 'Keskity siihen, mikä todella merkitsee';
 
   @override
   String get unlock_button_label => 'Avaa lukitus';
@@ -1454,13 +1454,6 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Käytä puhdasta mustaa väriä tummaan teemaan.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dynaamiset värit';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Käytä laitteen värejä, jos niitä tuetaan.';
 
   @override
   String get defaults_heading => 'Oletukset';

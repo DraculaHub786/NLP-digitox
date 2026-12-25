@@ -9,7 +9,7 @@ class AppLocalizationsCa extends AppLocalizations {
   AppLocalizationsCa([String locale = 'ca']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Centra\'t en allò que realment importa';
+  String get nlp_digitox_tagline => 'Centra\'t en allò que realment importa';
 
   @override
   String get unlock_button_label => 'Desbloqueja';
@@ -1465,13 +1465,6 @@ class AppLocalizationsCa extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Utilitzeu un color negre pur per al tema fosc.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Colors dinàmics';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Utilitzeu els colors del dispositiu si s\'admet.';
 
   @override
   String get defaults_heading => 'Per defecte';

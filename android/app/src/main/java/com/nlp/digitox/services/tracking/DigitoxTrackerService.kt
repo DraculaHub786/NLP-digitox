@@ -58,7 +58,9 @@ class DigitoxTrackerService : Service() {
         // on its own it makes the heartbeat report outages that are really just
         // late alarms. This ticker keeps the heartbeat honest while the service
         // is running — see [TrackerHeartbeat] and [TrackingHealth].
-        heartbeat = TrackerHeartbeat(this)
+        heartbeat = TrackerHeartbeat(this) {
+            launchTrackingManager.ensureTrackingActive()
+        }
         heartbeat.start()
 
         // Watch the accessibility grant instead of polling it. A ContentObserver
@@ -82,6 +84,7 @@ class DigitoxTrackerService : Service() {
             startFgService()
         }
         restoreRestrictionsFromPrefs()
+        launchTrackingManager.ensureTrackingActive()
         Log.d(TAG, "onStartCommand: TRACKER service command received, staying alive (startId=$startId)")
         return START_STICKY
     }

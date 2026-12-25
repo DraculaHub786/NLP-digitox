@@ -44,7 +44,9 @@ class NudgeBuddySettings {
   static const int roastPlayful = 2;
   static const int roastSavage = 3;
 
-  static const int defaultMaxPerDay = 4;
+  /// Situation-based nudges run automatically with a hard safety cap of 20/day.
+  static const int defaultMaxPerDay = 20;
+  static const int hardMaxPerDay = 20;
 
   bool get hasQuietHours => quietStartMin >= 0 && quietEndMin >= 0;
 

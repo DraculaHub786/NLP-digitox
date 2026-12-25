@@ -25,6 +25,13 @@ abstract final class DesignPalette {
   static const darkGlassBorder = Color(0xFF353F33);
   static const darkShadow = Color(0xFF000000);
 
+  // AMOLED Dark (true black backdrop + distinct elevated charcoal surfaces
+  // so cards, inputs, sheets and borders stay legible against #000000)
+  static const amoledBg = Color(0xFF000000);
+  static const amoledSurface = Color(0xFF0F0F0F);
+  static const amoledSurfaceHigh = Color(0xFF1A1A1A);
+  static const amoledBorder = Color(0xFF2C2C2C);
+
   // Accents (shared)
   static const fern = Color(0xFF6E8460);
   static const fernDeep = Color(0xFF4F6344);
@@ -333,4 +340,33 @@ abstract final class Responsive {
 
   static bool isCompact(BuildContext context) =>
       MediaQuery.of(context).size.width < 360;
+}
+
+/// Theme extension carrying whether true AMOLED dark styling is active.
+///
+/// Kept as a [ThemeExtension] so stateless shared widgets (`SurfaceCard`,
+/// `RoundedContainer`, `TreatedBackgroundImage`, `GlassNavBar`) can read it
+/// cleanly from `Theme.of(context)` — including during theme animations and
+/// widget tests without requiring a `ProviderScope`.
+@immutable
+class AmoledTheme extends ThemeExtension<AmoledTheme> {
+  final bool enabled;
+
+  const AmoledTheme({required this.enabled});
+
+  static bool isEnabled(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.dark &&
+        (theme.extension<AmoledTheme>()?.enabled ?? false);
+  }
+
+  @override
+  AmoledTheme copyWith({bool? enabled}) =>
+      AmoledTheme(enabled: enabled ?? this.enabled);
+
+  @override
+  AmoledTheme lerp(ThemeExtension<AmoledTheme>? other, double t) {
+    if (other is! AmoledTheme) return this;
+    return AmoledTheme(enabled: t < 0.5 ? enabled : other.enabled);
+  }
 }

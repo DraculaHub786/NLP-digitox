@@ -19,6 +19,18 @@ class TreatedBackgroundImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isAmoled = AmoledTheme.isEnabled(context);
+
+    // In true AMOLED dark mode, skip the photo backdrop, scrim and orbs so
+    // background pixels actually turn off (#000000). Cards/sheets keep
+    // elevated charcoal fills and hairline borders so nothing disappears.
+    if (isAmoled) {
+      return ColoredBox(
+        color: DesignPalette.amoledBg,
+        child: child,
+      );
+    }
+
     final scheme = Theme.of(context).colorScheme;
     final media = MediaQuery.of(context);
 

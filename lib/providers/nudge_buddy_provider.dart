@@ -44,8 +44,8 @@ class NudgeBuddyNotifier extends StateNotifier<NudgeBuddySettings> {
       enabled: prefs.getBool(_keyEnabled) ?? true,
       roastLevel:
           prefs.getInt(_keyRoastLevel) ?? NudgeBuddySettings.roastGentle,
-      maxPerDay:
-          prefs.getInt(_keyMaxPerDay) ?? NudgeBuddySettings.defaultMaxPerDay,
+      // Always use the 20/day situation-based cap instead of legacy 4/6 limits.
+      maxPerDay: NudgeBuddySettings.hardMaxPerDay,
       memes: prefs.getBool(_keyMemes) ?? true,
       quietStartMin: prefs.getInt(_keyQuietStart) ?? -1,
       quietEndMin: prefs.getInt(_keyQuietEnd) ?? -1,
@@ -64,8 +64,12 @@ class NudgeBuddyNotifier extends StateNotifier<NudgeBuddySettings> {
   Future<void> setRoastLevel(int level) =>
       _apply(state.copyWith(roastLevel: level), forceBank: true);
 
-  Future<void> setMaxPerDay(int max) =>
-      _apply(state.copyWith(maxPerDay: max), forceBank: false);
+  Future<void> setMaxPerDay(int max) => _apply(
+        state.copyWith(
+          maxPerDay: max.clamp(0, NudgeBuddySettings.hardMaxPerDay),
+        ),
+        forceBank: false,
+      );
 
   Future<void> setMemes(bool memes) =>
       _apply(state.copyWith(memes: memes), forceBank: false);

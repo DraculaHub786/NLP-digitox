@@ -79,6 +79,6 @@ object BackgroundHealth {
             "oemScreenAvailable" to OemKeepAlive.hasScreen(context),
             "manufacturer" to Build.MANUFACTURER,
             "sdkInt" to Build.VERSION.SDK_INT,
-        )
+        ) + DeviceOwnerHardening.status(context)
     }
 }

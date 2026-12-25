@@ -191,8 +191,18 @@ class _HeroChartCard extends StatelessWidget {
     final trend = _computeTrend(entries);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? DesignPalette.darkGlassFill : DesignPalette.lightGlassFill;
-    final borderColor = (isDark ? DesignPalette.darkGlassBorder : DesignPalette.lightGlassBorder).withValues(alpha: 0.4);
+    final isAmoled = AmoledTheme.isEnabled(context);
+    final surface = isAmoled
+        ? DesignPalette.amoledSurface
+        : (isDark
+            ? DesignPalette.darkGlassFill
+            : DesignPalette.lightGlassFill);
+    final borderColor = isAmoled
+        ? DesignPalette.amoledBorder
+        : (isDark
+                ? DesignPalette.darkGlassBorder
+                : DesignPalette.lightGlassBorder)
+            .withValues(alpha: 0.4);
     final ink = DesignPalette.ink(isDark);
     final subInk = DesignPalette.subInk(isDark);
 

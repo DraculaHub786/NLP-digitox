@@ -35,6 +35,22 @@ abstract final class NudgeEvents {
         .sendPointsEarnedNotification(points: points, category: category);
   }
 
+  /// A habit or task was completed in the evening (17:00+) — gets the
+  /// dramatic comeback meme notification with [points] earned.
+  static Future<void> eveningTaskWin({
+    required int points,
+    required String category,
+  }) async {
+    final delivered = await _tryFire(
+      NudgeTrigger.eveningTaskWin,
+      points: points,
+    );
+    if (delivered) return;
+
+    await ProductivityNotificationService.instance
+        .sendPointsEarnedNotification(points: points, category: category);
+  }
+
   /// A habit or screen-time streak reached a milestone.
   static Future<void> streakMilestone({
     required int streakDays,

@@ -72,14 +72,20 @@ class MidnightResetReceiver : BroadcastReceiver() {
                 mTrackerServiceConn.bindService()
 
                 // Let accessibility service know about midnight reset
-                if (Utils.isServiceRunning(context, DigitoxAccessibilityService::class.java)) {
-                    val serviceIntent = Intent(
-                        context.applicationContext,
-                        DigitoxAccessibilityService::class.java
-                    ).setAction(ACTION_MIDNIGHT_ACCESSIBILITY_RESET)
-                    context.startService(serviceIntent)
+                val sent = if (DigitoxAccessibilityService.isConnected) {
+                    runCatching {
+                        val serviceIntent = Intent(
+                            context.applicationContext,
+                            DigitoxAccessibilityService::class.java
+                        ).setAction(ACTION_MIDNIGHT_ACCESSIBILITY_RESET)
+                        context.startService(serviceIntent)
+                        true
+                    }.getOrDefault(false)
                 } else {
-                    // Else at least reset short content screen time
+                    false
+                }
+                if (!sent) {
+                    // Always reset short content screen time even if service is unbound or refuses start.
                     SharedPrefsHelper.getSetShortsScreenTimeMs(context, 0L)
                 }
 

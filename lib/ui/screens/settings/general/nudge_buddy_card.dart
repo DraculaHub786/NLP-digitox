@@ -138,18 +138,13 @@ class _NudgeBuddyCardState extends ConsumerState<NudgeBuddyCard> {
 
             8.vBox,
 
-            DefaultDropdownTile<int>(
-              titleText: 'Most per day',
-              dialogIcon: FluentIcons.calendar_20_filled,
-              leadingIcon: FluentIcons.calendar_20_regular,
-              value: settings.maxPerDay,
-              onSelected: notifier.setMaxPerDay,
-              items: [
-                DefaultDropdownItem(label: '1', value: 1),
-                DefaultDropdownItem(label: '2', value: 2),
-                DefaultDropdownItem(label: '4', value: 4),
-                DefaultDropdownItem(label: '6', value: 6),
-              ],
+            Padding(
+              padding: const EdgeInsets.only(left: 8, top: 6),
+              child: StyledText(
+                'Fires based on your screen time & activity (max ${NudgeBuddySettings.hardMaxPerDay}/day).',
+                fontSize: 11,
+                color: colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
             ),
 
             8.vBox,

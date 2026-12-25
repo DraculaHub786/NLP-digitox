@@ -18,6 +18,12 @@ enum NudgeTrigger {
   shortsBinge('SHORTS_BINGE'),
   eveningWin('EVENING_WIN'),
 
+  /// A habit or task was completed in the evening (17:00+) — comeback win.
+  eveningTaskWin('EVENING_TASK_WIN'),
+
+  /// Active phone or shorts usage late at night (22:00–04:00).
+  lateNightScroll('LATE_NIGHT_SCROLL'),
+
   /// Points were just awarded. Event-driven, fired from `ProductivityPointsService`.
   pointsEarned('POINTS_EARNED'),
 
@@ -191,6 +197,8 @@ class NudgeBankService {
     '{shortsMin}',
     '{points}',
     '{streak}',
+    '{timeOfDay}',
+    '{appCategory}',
   };
 
   /// Terms that must never appear in a wellbeing nudge.
@@ -372,10 +380,19 @@ USER SIGNALS (labels and numbers only, no message content): $signals
 TASK: for every trigger in [$triggerList] and every tone in [$toneList], write exactly 2 variants.
 
 TRIGGER MEANING:
-MORNING = start of day. USAGE_50 / USAGE_80 / USAGE_100 / USAGE_130 = percentage of the daily screen-time goal already used. SHORTS_BINGE = a lot of short-video time. EVENING_WIN = the day finished under the goal.
+MORNING = start of day.
+USAGE_50 / USAGE_80 = under 100% of daily goal already used (ALWAYS mention "{timeOfDay}" smartly, e.g. "{pct}% already used and it's only {timeOfDay} — take a rest").
+USAGE_100 = exactly 100% goal reached (warn: give your device a rest or -20 points will be deducted).
+USAGE_130 = past 100% goal (NEVER write numbers above 100%; say "100% passed" and note -20 points deducted with playful desi Bollywood meme humour like Hera Pheri style "tera toh game bajana padega").
+SHORTS_BINGE = a lot of short-video time.
+EVENING_WIN = the day finished under the goal.
+EVENING_TASK_WIN = the user finished a task or habit after evening (17:00+) — dramatic comeback energy (e.g. "maut ko chhu ke takk se wapas aa gaya! +{points} pts").
+LATE_NIGHT_SCROLL = active phone/video usage between 22:00 and 04:00 (pair with sleepy_owl.png: "so ja bhai").
 POINTS_EARNED = the user just earned {points} leaderboard points for a good habit. Congratulate them and tie it to the streak or goal if it helps.
 STREAK_MILESTONE = they reached a {streak}-day streak. Big it up.
 STREAK_AT_RISK = they have a {streak}-day streak and the day is almost gone with little to show. Encourage them to save it — kind, never guilt-tripping.
+
+MEME STYLE: Mix witty English with fun, safe Hinglish Bollywood meme energy matching the exact bundled templates: baburao_warning.png (100%/penalty), paresh_facepalm.png (repeated overuse/streak risk), raju_broke.png (quota empty), comeback_villain.png (EVENING_TASK_WIN), all_is_well.png (morning/50% calm), chatur_confused.png (chat/browser 50%), panic_clock.png (80%/streak risk), majnu_drama.png (social media), virus_timer.png (gaming), shorts_shock.png (shorts/reels binge), pushpa_swag.png (focus determination), sleepy_owl.png (LATE_NIGHT_SCROLL), munna_hug.png (low-mood support), circuit_support.png (friendly companion), chai_break.png (peaceful break), don_unstoppable.png (7+ day streak), happy_dance.png (under-goal win/small streak), celebrate_boss.png (POINTS_EARNED/EVENING_WIN).
 
 SENTIMENT: "usageSentiment" and "sentiment" run from -1 to +1 and are derived from screen usage, refined by mood. Below -0.25 means the person is having a hard day: be warm, never tease.
 
@@ -492,6 +509,7 @@ SCHEMA: {"items":[{"trigger":"USAGE_80","tone":"playful","title":"","body":"","m
               'model': 'openai/gpt-oss-20b',
               'temperature': 0.9,
               'max_tokens': 4000,
+              'reasoning_effort': 'low',
               'response_format': {'type': 'json_object'},
               'messages': [
                 {

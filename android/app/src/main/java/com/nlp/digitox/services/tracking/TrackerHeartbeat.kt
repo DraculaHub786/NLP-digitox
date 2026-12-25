@@ -28,7 +28,10 @@ import java.util.concurrent.TimeUnit
  * threshold, so a healthy service refreshes the timestamp long before a gap
  * could be recorded. Only a genuinely dead process lets it go stale.
  */
-class TrackerHeartbeat(private val context: Context) {
+class TrackerHeartbeat(
+    private val context: Context,
+    private val onBeat: (() -> Unit)? = null,
+) {
 
     companion object {
         private const val TAG = "Digitox.TrackerHeartbeat"
@@ -108,6 +111,14 @@ class TrackerHeartbeat(private val context: Context) {
             AccessibilityHealer.healIfLost(context.applicationContext)
         } catch (e: Exception) {
             Log.w(TAG, "beat: accessibility heal failed (non-fatal)", e)
+        }
+
+        // Verify fallback UsageStats polling is alive whenever Accessibility is
+        // disconnected — recovers from any missed unbind/disconnect broadcast.
+        try {
+            onBeat?.invoke()
+        } catch (e: Exception) {
+            Log.w(TAG, "beat: liveness callback failed (non-fatal)", e)
         }
 
         // The same tick drives Digitox Buddy. Deliberate co-location: the nudge

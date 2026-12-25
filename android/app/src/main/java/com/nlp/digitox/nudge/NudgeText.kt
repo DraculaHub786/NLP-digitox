@@ -28,6 +28,10 @@ data class NudgeNumbers(
     val points: Int = 0,
     /** Streak length in days, for the streak triggers; 0 otherwise. */
     val streakDays: Int = 0,
+    /** Human-readable time of day (`morning`, `afternoon`, `evening`, `late night`). */
+    val timeOfDay: String = "",
+    /** NLP-classified top app category (`social media`, `videos`, `gaming`, `chat`, `browsing`, `phone`). */
+    val appCategory: String = "phone",
 )
 
 /**
@@ -56,6 +60,8 @@ object NudgeText {
         .replace("{shortsMin}", n.shortsMinutes.toString())
         .replace("{points}", n.points.toString())
         .replace("{streak}", n.streakDays.toString())
+        .replace("{timeOfDay}", n.timeOfDay.ifBlank { "today" })
+        .replace("{appCategory}", n.appCategory.ifBlank { "phone" })
 
     /**
      * `2` for a whole number, `2.5` otherwise — "2.0 h" reads like a machine
@@ -143,231 +149,261 @@ object NudgeFallback {
         val template: String,
     )
 
-    private const val TEMPLATE_COUCH = "couch.png"
-    private const val TEMPLATE_LATE_NIGHT = "late_night.png"
-
-    // Only the two templates above ship in `assets/memes/` today. The commute /
-    // desk lines reuse the couch picture rather than naming a file that is not
-    // there: `MemeRenderer` silently falls back to the first template on a miss,
-    // which is fine for the user but hides the gap. Dropping `commute.png` /
-    // `desk.png` into the assets folder later is all these need.
-    private const val TEMPLATE_COMMUTE = TEMPLATE_COUCH
-    private const val TEMPLATE_DESK = TEMPLATE_COUCH
+    private const val TEMPLATE_BABURAO = "baburao_warning.png"
+    private const val TEMPLATE_COMEBACK = "comeback_villain.png"
+    private const val TEMPLATE_ALL_IS_WELL = "all_is_well.png"
+    private const val TEMPLATE_PANIC = "panic_clock.png"
+    private const val TEMPLATE_SHORTS = "shorts_shock.png"
+    private const val TEMPLATE_CELEBRATE = "celebrate_boss.png"
 
     private val lines: Map<Pair<NudgeTrigger, NudgeTone>, List<FallbackLine>> = mapOf(
         (NudgeTrigger.MORNING to NudgeTone.PLAYFUL) to listOf(
             FallbackLine(
-                title = "New day, same thumb",
-                body = "Fresh battery, fresh start. Spend the first hour on something that isn't a feed.",
-                top = "DAY 1 OF NOT SCROLLING",
-                bottom = "sounds fake but ok",
-                template = TEMPLATE_DESK,
+                title = "Uth ja, focus mode on!",
+                body = "Fresh {timeOfDay}, phone fully charged. Spend this hour on real life, not reels.",
+                top = "AAL IZZ WELL MORNING",
+                bottom = "aaj scroll kam, kaam zyada",
+                template = TEMPLATE_ALL_IS_WELL,
             ),
             FallbackLine(
                 title = "Rise and shine",
-                body = "Morning. The phone had all night to charge - did you?",
-                top = "GOOD MORNING",
-                bottom = "phone: fully charged. you: 14%",
-                template = TEMPLATE_LATE_NIGHT,
+                body = "Good {timeOfDay}! Your screen goal is {goalHours} h — let's protect it like a hero.",
+                top = "DAY 1 OF NOT SCROLLING",
+                bottom = "sounds fake but ok",
+                template = TEMPLATE_ALL_IS_WELL,
             ),
         ),
         (NudgeTrigger.MORNING to NudgeTone.COMPANION) to listOf(
             FallbackLine(
-                title = "Morning",
-                body = "Whatever today looks like, I'm keeping an eye on the clock for you.",
-                top = "MORNING",
-                bottom = "one notification at a time",
-                template = TEMPLATE_DESK,
+                title = "Good {timeOfDay}",
+                body = "Aal izz well! I'm keeping an eye on your {goalHours} h goal so you can stay present.",
+                top = "AAL IZZ WELL",
+                bottom = "one calm hour at a time",
+                template = TEMPLATE_ALL_IS_WELL,
             ),
         ),
         (NudgeTrigger.MORNING to NudgeTone.CELEBRATE) to listOf(
             FallbackLine(
-                title = "You're up",
-                body = "Day's already going your way. Let's keep it that way.",
+                title = "Hero entry",
+                body = "Fresh {timeOfDay}, fresh energy. Go own the day before the feed does!",
                 top = "UP AND AT 'EM",
-                bottom = "early bird energy",
-                template = TEMPLATE_DESK,
+                bottom = "main character morning",
+                template = TEMPLATE_CELEBRATE,
             ),
         ),
         (NudgeTrigger.USAGE_50 to NudgeTone.PLAYFUL) to listOf(
             FallbackLine(
-                title = "Halfway",
-                body = "Half your screen time is gone. {minutes} minutes. I'm just saying.",
-                top = "HALFWAY THROUGH THE GOAL",
-                bottom = "and it's not even lunch",
-                template = TEMPLATE_COUCH,
+                title = "{pct}% already used!",
+                body = "{pct}% already used and it's only {timeOfDay}. Take a short rest from {topApp}!",
+                top = "{pct}% USED • IT'S ONLY {timeOfDay}",
+                bottom = "aal izz well, thoda break le",
+                template = TEMPLATE_ALL_IS_WELL,
             ),
             FallbackLine(
-                title = "Halfway already",
-                body = "{minutes} min down. The second half is where the scroll gets ambitious.",
-                top = "50% OF GOAL",
-                bottom = "we're fine. we're fine.",
-                template = TEMPLATE_COMMUTE,
+                title = "Halfway in {timeOfDay}",
+                body = "{minutes} min down — {pct}% gone and {topApp} is warming up. Slow down champ!",
+                top = "HALFWAY IN {timeOfDay}",
+                bottom = "picture abhi baaki hai",
+                template = TEMPLATE_ALL_IS_WELL,
             ),
         ),
         (NudgeTrigger.USAGE_50 to NudgeTone.COMPANION) to listOf(
             FallbackLine(
-                title = "Halfway there",
-                body = "{minutes} minutes so far. Still a whole evening left for yourself.",
-                top = "HALFWAY",
-                bottom = "the day is still yours",
-                template = TEMPLATE_COUCH,
+                title = "{pct}% used this {timeOfDay}",
+                body = "{minutes} min so far. Still time to breathe and save the rest of your {timeOfDay}.",
+                top = "AAL IZZ WELL",
+                bottom = "take a quick screen break",
+                template = TEMPLATE_ALL_IS_WELL,
             ),
         ),
         (NudgeTrigger.USAGE_50 to NudgeTone.CELEBRATE) to listOf(
             FallbackLine(
                 title = "Nicely paced",
-                body = "Half the goal spent by this point. Your future self approves.",
-                top = "HALFWAY AND CRUISING",
-                bottom = "unbothered. moisturized",
-                template = TEMPLATE_DESK,
+                body = "Only {pct}% used this {timeOfDay}. Smooth control — keep cruising!",
+                top = "STEADY PACE • {pct}%",
+                bottom = "boss level focus",
+                template = TEMPLATE_CELEBRATE,
             ),
         ),
         (NudgeTrigger.USAGE_80 to NudgeTone.PLAYFUL) to listOf(
             FallbackLine(
-                title = "Getting close",
-                body = "{pct}% of your goal, mostly in {topApp}. Tread carefully.",
-                top = "80% OF THE GOAL GONE",
-                bottom = "tread carefully",
-                template = TEMPLATE_COMMUTE,
+                title = "Arey {pct}% gone!",
+                body = "{pct}% already used and it's only {timeOfDay}. Give your phone a rest before -20 pts!",
+                top = "AREY {pct}% GONE ALREADY?",
+                bottom = "only {timeOfDay} • rest le le",
+                template = TEMPLATE_PANIC,
             ),
             FallbackLine(
-                title = "80% club",
-                body = "You've used {pct}% of the goal. The last {minutes} minutes are the dangerous ones.",
-                top = "80% OF GOAL",
-                bottom = "{topApp} is calling again",
-                template = TEMPLATE_COUCH,
+                title = "{pct}% used on {topApp}",
+                body = "Last stretch! Rest now this {timeOfDay} or your 100% goal penalty kicks in.",
+                top = "{pct}% OF GOAL USED",
+                bottom = "{topApp} ko bye bol de",
+                template = TEMPLATE_PANIC,
             ),
         ),
         (NudgeTrigger.USAGE_80 to NudgeTone.ROAST) to listOf(
             FallbackLine(
-                title = "Careful now",
-                body = "{pct}% gone and {topApp} is doing numbers. Bold strategy.",
-                top = "80% OF GOAL",
-                bottom = "bold strategy, cotton",
-                template = TEMPLATE_COUCH,
+                title = "Danger zone: {pct}%",
+                body = "{pct}% gone by {timeOfDay}, mostly {topApp}! Keep going and -20 pts are waiting.",
+                top = "AREY KEHNA KYA CHAHTE HO",
+                bottom = "{pct}% gone before dinner",
+                template = TEMPLATE_PANIC,
             ),
         ),
         (NudgeTrigger.USAGE_80 to NudgeTone.COMPANION) to listOf(
             FallbackLine(
-                title = "Nearly there",
-                body = "{pct}% of your goal used. Still time to coast gently to the finish.",
-                top = "CLOSE TO THE GOAL",
-                bottom = "gently does it",
-                template = TEMPLATE_DESK,
+                title = "Almost at 100%",
+                body = "{pct}% used this {timeOfDay}. A quick break now keeps your goal and points safe.",
+                top = "NEARLY 100%",
+                bottom = "gentle pause saves the day",
+                template = TEMPLATE_ALL_IS_WELL,
             ),
         ),
         (NudgeTrigger.USAGE_100 to NudgeTone.PLAYFUL) to listOf(
             FallbackLine(
-                title = "Goal reached",
-                body = "That's your {goalHours} h. Everything past here is a choice.",
-                top = "GOAL REACHED",
-                bottom = "everything from here is a choice",
-                template = TEMPLATE_LATE_NIGHT,
+                title = "Oops! 100% goal reached",
+                body = "100% of your {goalHours} h goal reached! Give your device a rest or -20 pts deducted.",
+                top = "100% GOAL REACHED",
+                bottom = "warna -20 points kat jayenge",
+                template = TEMPLATE_BABURAO,
             ),
         ),
         (NudgeTrigger.USAGE_100 to NudgeTone.ROAST) to listOf(
             FallbackLine(
-                title = "Goal: reached",
-                body = "{minutes} minutes in. Your thumb is in better shape than my plan.",
-                top = "DAILY GOAL? DONE.",
-                bottom = "your thumb deserves a medal",
-                template = TEMPLATE_COUCH,
+                title = "100% done — phone rakh!",
+                body = "Oops! 100% goal reached ({minutes} min). Keep scrolling and -20 points go bye-bye!",
+                top = "100% GOAL REACHED",
+                bottom = "phone rakh warna -20 pts",
+                template = TEMPLATE_BABURAO,
             ),
         ),
         (NudgeTrigger.USAGE_100 to NudgeTone.COMPANION) to listOf(
             FallbackLine(
-                title = "That's the goal",
-                body = "{minutes} minutes today - right on budget. Anything more is yours to choose.",
-                top = "GOAL REACHED",
-                bottom = "no judgement, just checking in",
-                template = TEMPLATE_COUCH,
+                title = "100% goal reached",
+                body = "You hit your {goalHours} h limit for today. Take a real break to protect your points.",
+                top = "100% LIMIT HIT",
+                bottom = "give your eyes a rest",
+                template = TEMPLATE_BABURAO,
             ),
         ),
         (NudgeTrigger.USAGE_130 to NudgeTone.ROAST) to listOf(
             FallbackLine(
-                title = "Well past it",
-                body = "{pct}% of the goal. {topApp} is basically your second home now.",
-                top = "130% OF THE GOAL",
-                bottom = "{topApp} has a spare key",
-                template = TEMPLATE_LATE_NIGHT,
+                title = "Tera game bajana padega!",
+                body = "100% passed on {topApp}! -20 points deducted. Give your phone a rest right now!",
+                top = "TERA TOH GAME BAJANA PADEGA",
+                bottom = "-20 POINTS • PHONE RAKH DE",
+                template = TEMPLATE_BABURAO,
             ),
             FallbackLine(
-                title = "Over budget",
-                body = "{minutes} minutes. The screen is winning, and it isn't even trying.",
-                top = "WELL PAST THE GOAL",
-                bottom = "screen 1 - you 0",
-                template = TEMPLATE_COUCH,
+                title = "Game over: -20 points",
+                body = "Over 100% ({minutes} min today). Babu Bhaiya says lock the screen now!",
+                top = "YEH KYA KAR DIYA RE BABA",
+                bottom = "-20 POINTS DEDUCTED",
+                template = TEMPLATE_BABURAO,
+            ),
+        ),
+        (NudgeTrigger.USAGE_130 to NudgeTone.PLAYFUL) to listOf(
+            FallbackLine(
+                title = "Tera game bajana padega!",
+                body = "100% passed ({minutes} min). -20 points deducted — time to rest your eyes!",
+                top = "TERA TOH GAME BAJANA PADEGA",
+                bottom = "-20 POINTS • REST TIME",
+                template = TEMPLATE_BABURAO,
             ),
         ),
         (NudgeTrigger.USAGE_130 to NudgeTone.COMPANION) to listOf(
             FallbackLine(
-                title = "Past your goal",
-                body = "{minutes} minutes today. No judgement - just checking in.",
-                top = "OVER THE GOAL",
-                bottom = "tomorrow's a new day",
-                template = TEMPLATE_COUCH,
+                title = "100% limit passed",
+                body = "{minutes} min today (-20 points deducted). No stress — reset tomorrow morning.",
+                top = "OVER 100% GOAL",
+                bottom = "-20 pts • fresh start tomorrow",
+                template = TEMPLATE_BABURAO,
             ),
         ),
         (NudgeTrigger.SHORTS_BINGE to NudgeTone.ROAST) to listOf(
             FallbackLine(
-                title = "Shorts again",
-                body = "{shortsMin} minutes of short videos. The algorithm is winning.",
-                top = "SHORTS: {shortsMin} MIN",
-                bottom = "the algorithm sends its regards",
-                template = TEMPLATE_COMMUTE,
+                title = "Shorts ne time double khaya",
+                body = "{shortsMin} min of shorts! Reel scroll band kar, focus wapas la.",
+                top = "25 DIN MEIN DOUBLE NAHI",
+                bottom = "shorts ne {shortsMin} min khaya",
+                template = TEMPLATE_SHORTS,
             ),
         ),
         (NudgeTrigger.SHORTS_BINGE to NudgeTone.PLAYFUL) to listOf(
             FallbackLine(
-                title = "Shorts break",
-                body = "{shortsMin} minutes of shorts today. Maybe stretch?",
+                title = "Shorts alert: {shortsMin} min",
+                body = "{shortsMin} min of shorts this {timeOfDay}. Stretch kar le mere dost!",
                 top = "{shortsMin} MIN OF SHORTS",
-                bottom = "maybe stretch?",
-                template = TEMPLATE_COMMUTE,
+                bottom = "algorithm ko break do",
+                template = TEMPLATE_SHORTS,
+            ),
+        ),
+        (NudgeTrigger.EVENING_TASK_WIN to NudgeTone.CELEBRATE) to listOf(
+            FallbackLine(
+                title = "Takk se wapas aa gaya!",
+                body = "Maut ko chhu ke takk se wapas! Finished your task this {timeOfDay} (+{points} pts).",
+                top = "MAUT KO CHHU KE",
+                bottom = "takk se wapas • +{points} pts",
+                template = TEMPLATE_COMEBACK,
+            ),
+            FallbackLine(
+                title = "Late comeback hero!",
+                body = "Maut ko chhu ke takk se wapas aa gaya! +{points} pts locked in this {timeOfDay}.",
+                top = "CLUTCH {timeOfDay} COMEBACK",
+                bottom = "takk se wapas • +{points} pts",
+                template = TEMPLATE_COMEBACK,
+            ),
+        ),
+        (NudgeTrigger.EVENING_TASK_WIN to NudgeTone.COMPANION) to listOf(
+            FallbackLine(
+                title = "What a comeback!",
+                body = "Finished strong this {timeOfDay} and earned +{points} pts. Proud of you!",
+                top = "CLUTCH COMEBACK",
+                bottom = "+{points} points earned",
+                template = TEMPLATE_COMEBACK,
             ),
         ),
         (NudgeTrigger.EVENING_WIN to NudgeTone.CELEBRATE) to listOf(
             FallbackLine(
-                title = "You did it",
-                body = "Under your goal for the day. Quietly impressive.",
-                top = "UNDER THE GOAL",
-                bottom = "quietly impressive",
-                template = TEMPLATE_LATE_NIGHT,
+                title = "Mogambo khush hua!",
+                body = "Under your {goalHours} h goal this {timeOfDay} ({minutes} min). True hero day!",
+                top = "MOGAMBO KHUSH HUA",
+                bottom = "under goal • asli hero",
+                template = TEMPLATE_CELEBRATE,
             ),
             FallbackLine(
-                title = "Day won",
-                body = "{minutes} minutes total and the goal still standing. Go enjoy your evening.",
+                title = "Day won like a boss",
+                body = "{minutes} min total and goal still intact. Enjoy your {timeOfDay} guilt-free!",
                 top = "UNDER THE GOAL",
-                bottom = "evening, unlocked",
-                template = TEMPLATE_COUCH,
+                bottom = "{timeOfDay} unlocked",
+                template = TEMPLATE_CELEBRATE,
             ),
         ),
         (NudgeTrigger.STREAK_MILESTONE to NudgeTone.CELEBRATE) to listOf(
             FallbackLine(
-                title = "{streak} days strong",
-                body = "{streak} days under your goal. That's not luck, that's a habit.",
+                title = "{streak}-day streak boss!",
+                body = "{streak} days under your goal. Taareef karni padegi — unstoppable!",
                 top = "{streak} DAY STREAK",
-                bottom = "certified habit",
-                template = TEMPLATE_DESK,
+                bottom = "certified legend",
+                template = TEMPLATE_CELEBRATE,
             ),
         ),
         (NudgeTrigger.STREAK_AT_RISK to NudgeTone.PLAYFUL) to listOf(
             FallbackLine(
-                title = "{streak} days on the line",
-                body = "Your {streak}-day streak is nearly out of time. One small win saves it.",
-                top = "STREAK ALERT",
-                bottom = "{streak} days need you",
-                template = TEMPLATE_COMMUTE,
+                title = "Utha le re baba, streak!",
+                body = "Your {streak}-day streak is on the line this {timeOfDay}. One small win saves it!",
+                top = "STREAK KHATRE MEIN HAI",
+                bottom = "ek win bachayega {streak} days",
+                template = TEMPLATE_PANIC,
             ),
         ),
         (NudgeTrigger.POINTS_EARNED to NudgeTone.CELEBRATE) to listOf(
             FallbackLine(
-                title = "+{points} points",
-                body = "That's +{points} on the board. Stack them up.",
+                title = "Mogambo khush hua!",
+                body = "+{points} points added to the board. Stack them up like a pro!",
                 top = "+{points} POINTS",
-                bottom = "stack it up",
-                template = TEMPLATE_DESK,
+                bottom = "mogambo khush hua",
+                template = TEMPLATE_CELEBRATE,
             ),
         ),
     )

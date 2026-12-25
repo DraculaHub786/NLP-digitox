@@ -5,12 +5,10 @@ import 'package:nlp_digitox/config/app_constants.dart';
 
 @DataClassName("DigitoxSettings")
 class DigitoxSettingsTable extends Table {
-  /// Pin the physical SQLite table name to its historical value so existing
-  /// installs keep their data without a migration. The Dart class was
-  /// rebranded from [MindfulSettingsTable], but the on-disk table must stay
-  /// `mindful_settings_table`.
+  /// Physical SQLite table name, renamed from its legacy name in schema v12
+  /// via `from11To12`.
   @override
-  String get tableName => 'mindful_settings_table';
+  String get tableName => 'nlp_digitox_settings_table';
 
   /// Unique ID for app settings
   IntColumn get id => integer().withDefault(const Constant(0))();
@@ -36,10 +34,6 @@ class DigitoxSettingsTable extends Table {
 
   /// Flag indicating if to use pure amoled black color for dark theme
   BoolColumn get useAmoledDark =>
-      boolean().withDefault(const Constant(false))();
-
-  /// Flag indicating if to use wallpaper colors for themes
-  BoolColumn get useDynamicColors =>
       boolean().withDefault(const Constant(false))();
 
   /// Default initial home tab

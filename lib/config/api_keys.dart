@@ -41,6 +41,24 @@ class ApiKeys {
   static const String _geminiLiteral = '';
 
   // ---------------------------------------------------------------------------
+  // Native BuildConfig fallback (populated automatically from root .env at build)
+  // ---------------------------------------------------------------------------
+
+  /// Client-safe values loaded from Android `BuildConfig` during startup so
+  /// plain `flutter run` works even without `--dart-define-from-file=.env`.
+  static final Map<String, String> _nativeDefaults = {};
+
+  /// Seeds client-safe fallback values fetched from native `BuildConfig`.
+  static void setNativeDefaults(Map<String, String> values) {
+    _nativeDefaults
+      ..clear()
+      ..addAll(values);
+  }
+
+  /// Reads a native BuildConfig fallback value if present.
+  static String nativeDefault(String key) => _nativeDefaults[key] ?? '';
+
+  // ---------------------------------------------------------------------------
   // Resolution
   // ---------------------------------------------------------------------------
 
@@ -72,17 +90,30 @@ class ApiKeys {
   ///
   /// A getter, deliberately: callers must read it at request time so a key
   /// that only becomes available after `dotenv.load()` is still picked up.
-  static String get groqApiKey =>
-      _firstNonEmpty([_groqDefine, _fromEnv('GROQ_API_KEY'), _groqLiteral]);
+  static String get groqApiKey => _firstNonEmpty([
+        _groqDefine,
+        _fromEnv('GROQ_API_KEY'),
+        nativeDefault('GROQ_API_KEY'),
+        _groqLiteral,
+      ]);
 
   /// Gemini API key. Not yet consumed by any service, but resolved the same
   /// way so it is correct the moment something uses it.
-  static String get geminiApiKey => _firstNonEmpty(
-        [_geminiDefine, _fromEnv('GEMINI_API_KEY'), _geminiLiteral],
-      );
+  static String get geminiApiKey => _firstNonEmpty([
+        _geminiDefine,
+        _fromEnv('GEMINI_API_KEY'),
+        nativeDefault('GEMINI_API_KEY'),
+        _geminiLiteral,
+      ]);
 
   /// Whether a Groq key resolved from any source.
   static bool get hasGroqApiKey => groqApiKey.isNotEmpty;
+
+  /// True only when built with `--dart-define-from-file=.env` (or explicit
+  /// `--dart-define` keys), not when resolved via plain `flutter run` /
+  /// Android `BuildConfig`.
+  static bool get hasEnvDartDefine =>
+      _groqDefine.isNotEmpty || _geminiDefine.isNotEmpty;
 
   /// Whether a Gemini key resolved from any source.
   static bool get hasGeminiApiKey => geminiApiKey.isNotEmpty;
@@ -104,6 +135,7 @@ class ApiKeys {
   static String get sessionCompleteWebhookUrl => _firstNonEmpty([
         _sessionCompleteDefine,
         _fromEnv('SESSION_COMPLETE_WEBHOOK_URL'),
+        nativeDefault('SESSION_COMPLETE_WEBHOOK_URL'),
       ]);
 
   /// URL of the n8n cron that deletes stale sessions and expired invites.
@@ -128,6 +160,7 @@ class ApiKeys {
   static String get groqKeySource {
     if (_groqDefine.isNotEmpty) return 'dart-define';
     if (_fromEnv('GROQ_API_KEY').isNotEmpty) return '.env';
+    if (nativeDefault('GROQ_API_KEY').isNotEmpty) return 'buildConfig';
     if (_groqLiteral.isNotEmpty) return 'api_keys.dart';
     return 'none';
   }

@@ -9,7 +9,7 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Neyin önemli olduğuna odaklan';
+  String get nlp_digitox_tagline => 'Neyin önemli olduğuna odaklan';
 
   @override
   String get unlock_button_label => 'Kilidi açın';
@@ -1454,13 +1454,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Koyu tema için saf siyah rengini kullanın.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dinamik renkler';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Destekleniyorsa cihaz renklerini kullanın.';
 
   @override
   String get defaults_heading => 'Varsayılanlar';

@@ -44,16 +44,24 @@ class RoundedContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isAmoled = AmoledTheme.isEnabled(context);
     final colorScheme = Theme.of(context).colorScheme;
 
-    // Solid tonal surface (grey in light / deep-forest in dark) instead of
-    // the old translucent glass fill. Callers can still pass an explicit
-    // `color` to override (e.g. primaryContainer badges).
+    // Solid tonal surface (grey in light / deep-forest in dark / elevated
+    // charcoal in AMOLED dark) instead of the old translucent glass fill.
     final bgColor = color ??
-        (isDark ? DesignPalette.darkGlassFill : DesignPalette.lightGlassFill);
+        (isAmoled
+            ? DesignPalette.amoledSurface
+            : (isDark
+                ? DesignPalette.darkGlassFill
+                : DesignPalette.lightGlassFill));
     final radius = borderRadius ?? BorderRadius.circular(circularRadius);
     final outline = borderSide ??
-        BorderSide(color: colorScheme.outline.withValues(alpha: 0.18));
+        BorderSide(
+          color: isAmoled
+              ? DesignPalette.amoledBorder
+              : colorScheme.outline.withValues(alpha: 0.18),
+        );
     final boxBorder =
         outline == BorderSide.none ? null : Border.fromBorderSide(outline);
 

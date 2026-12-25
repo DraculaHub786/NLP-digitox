@@ -3,6 +3,7 @@ import 'dart:math' show min;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:nlp_digitox/config/app_constants.dart';
+import 'package:nlp_digitox/config/design_tokens.dart';
 import 'package:nlp_digitox/config/navigation/app_routes.dart';
 import 'package:nlp_digitox/core/extensions/ext_build_context.dart';
 import 'package:nlp_digitox/core/extensions/ext_num.dart';
@@ -278,22 +279,29 @@ class AmbientHeaderScrim extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isAmoled = AmoledTheme.isEnabled(context);
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: isDark
+          colors: isAmoled
               ? const [
-                  Color(0x8C121712),
-                  Color(0x4D121712),
+                  Color(0xD9000000),
+                  Color(0x80000000),
                   Colors.transparent,
                 ]
-              : const [
-                  Color(0x8CF6F3EA),
-                  Color(0x4DF6F3EA),
-                  Colors.transparent,
-                ],
+              : isDark
+                  ? const [
+                      Color(0x8C121712),
+                      Color(0x4D121712),
+                      Colors.transparent,
+                    ]
+                  : const [
+                      Color(0x8CF6F3EA),
+                      Color(0x4DF6F3EA),
+                      Colors.transparent,
+                    ],
         ),
       ),
     );

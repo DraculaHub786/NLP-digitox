@@ -9,7 +9,8 @@ class AppLocalizationsSv extends AppLocalizations {
   AppLocalizationsSv([String locale = 'sv']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Fokusera på det som verkligen betyder något';
+  String get nlp_digitox_tagline =>
+      'Fokusera på det som verkligen betyder något';
 
   @override
   String get unlock_button_label => 'Lås upp';
@@ -1447,13 +1448,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Använd ren svart färg för det mörka temat.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dynamiska färger';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Använd enhetsfärger om det stöds.';
 
   @override
   String get defaults_heading => 'Standardvärden';

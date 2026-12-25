@@ -16,7 +16,6 @@ final defaultDigitoxSettingsModel = DigitoxSettings(
   localeCode: AppConstants.defaultLocale,
   usageHistoryWeeks: 4,
   useAmoledDark: false,
-  useDynamicColors: false,
   leftEmergencyPasses: 3,
   lastEmergencyUsed: DateTime(0),
   isOnboardingDone: false,

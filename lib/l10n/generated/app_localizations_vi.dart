@@ -9,7 +9,7 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Tập trung vào những gì thực sự quan trọng';
+  String get nlp_digitox_tagline => 'Tập trung vào những gì thực sự quan trọng';
 
   @override
   String get unlock_button_label => 'Mở khóa';
@@ -1453,13 +1453,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Sử dụng màu đen thuần khiết cho chủ đề tối.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Màu sắc năng động';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Sử dụng màu sắc của thiết bị nếu được hỗ trợ.';
 
   @override
   String get defaults_heading => 'Mặc định';

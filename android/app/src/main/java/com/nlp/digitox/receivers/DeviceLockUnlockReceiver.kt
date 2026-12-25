@@ -1,6 +1,7 @@
 
 package com.nlp.digitox.receivers
 
+import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -29,6 +30,7 @@ class DeviceLockUnlockReceiver(
                 exported = true,
                 intentFilter = IntentFilter().apply {
                     addAction(Intent.ACTION_USER_PRESENT)
+                    addAction(Intent.ACTION_SCREEN_ON)
                     addAction(Intent.ACTION_SCREEN_OFF)
                 },
             )
@@ -49,13 +51,26 @@ class DeviceLockUnlockReceiver(
 
 
     override fun onReceive(context: Context, intent: Intent) {
+        val appContext = context.applicationContext
+        val action = intent.action
         Thread {
-            when (intent.action) {
+            when (action) {
                 Intent.ACTION_USER_PRESENT -> {
                     Log.d(TAG, "onReceive: User UNLOCKED the device and device is ACTIVE")
-                    val unlockCount = SharedPrefsHelper.getSetDeviceUnlockCount(context, null) + 1
-                    SharedPrefsHelper.getSetDeviceUnlockCount(context, unlockCount)
+                    val unlockCount = SharedPrefsHelper.getSetDeviceUnlockCount(appContext, null) + 1
+                    SharedPrefsHelper.getSetDeviceUnlockCount(appContext, unlockCount)
                     onDeviceLockChanged.invoke(true)
+                }
+
+                Intent.ACTION_SCREEN_ON -> {
+                    // Covers devices with no lock screen (swipe/none) or Smart Lock
+                    // where ACTION_USER_PRESENT may not fire on wake. Does NOT
+                    // increment unlockCount to avoid double-counting.
+                    val km = appContext.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+                    if (km?.isKeyguardLocked == false) {
+                        Log.d(TAG, "onReceive: Screen ON with no lock — resuming tracking")
+                        onDeviceLockChanged.invoke(true)
+                    }
                 }
 
                 Intent.ACTION_SCREEN_OFF -> {

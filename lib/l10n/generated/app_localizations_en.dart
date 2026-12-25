@@ -9,7 +9,7 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Focus on what truly Matters';
+  String get nlp_digitox_tagline => 'Focus on what truly Matters';
 
   @override
   String get unlock_button_label => 'Unlock';
@@ -461,7 +461,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboarding_page_welcome_info =>
-      'Take control of your digital life and build healthier screen habits. NLP digitox helps you stay focused, minimize distractions, and make mindful choices every day.';
+      'Take control of your digital life and build healthier screen habits. NLP digitox helps you stay focused, minimize distractions, and make intentional choices every day.';
 
   @override
   String get onboarding_page_statistics_title => 'Know Your Habits.';
@@ -1444,12 +1444,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Use pure black color for the dark theme.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dynamic colors';
-
-  @override
-  String get dynamic_colors_tile_subtitle => 'Use device colors if supported.';
 
   @override
   String get defaults_heading => 'Defaults';

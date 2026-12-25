@@ -30,6 +30,12 @@ enum class NudgeTrigger(val wire: String) {
     /** After 20:00 with the day finished under goal. */
     EVENING_WIN("EVENING_WIN"),
 
+    /** Completed a habit or task in the evening (17:00+) — dramatic comeback win. */
+    EVENING_TASK_WIN("EVENING_TASK_WIN"),
+
+    /** Active phone/shorts usage late at night (22:00–04:00). */
+    LATE_NIGHT_SCROLL("LATE_NIGHT_SCROLL"),
+
     /**
      * The user just earned leaderboard points.
      *
@@ -114,6 +120,7 @@ object ToneSelector {
         NudgeTrigger.POINTS_EARNED,
         NudgeTrigger.STREAK_MILESTONE,
         NudgeTrigger.EVENING_WIN,
+        NudgeTrigger.EVENING_TASK_WIN,
         -> true
 
         else -> false

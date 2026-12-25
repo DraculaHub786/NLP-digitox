@@ -74,6 +74,14 @@ object TamperProtection {
                 context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             val admin = ComponentName(context, DeviceAdminReceiver::class.java)
 
+            if (devicePolicyManager.isDeviceOwnerApp(context.packageName)) {
+                // Managed Mode: never remove ownership or touch active admin.
+                setEnabled(context, true)
+                SharedPrefsHelper.putBoolean(context, PREF_KEY_LEGACY_ADMIN_MIGRATED, true)
+                Log.i(TAG, "migrateLegacyAdmin: Device Owner active, skipping removal")
+                return
+            }
+
             if (devicePolicyManager.isAdminActive(admin)) {
                 // Keep the protection, drop the role.
                 setEnabled(context, true)

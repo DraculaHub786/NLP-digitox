@@ -144,7 +144,7 @@ Return ONLY the number (e.g., "0.3" or "-0.7"), nothing else.''';
       }, body: jsonEncode({'model': _model, 'messages': [
         {'role': 'system', 'content': 'You are a precise sentiment analyzer. Return only a single decimal number between -1.0 and +1.0.'},
         {'role': 'user', 'content': prompt},
-      ], 'max_tokens': 10, 'temperature': 0.1,})).timeout(_requestTimeout);
+      ], 'max_tokens': 128, 'reasoning_effort': 'low', 'temperature': 0.1,})).timeout(_requestTimeout);
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final content = data['choices'][0]['message']['content'] as String;

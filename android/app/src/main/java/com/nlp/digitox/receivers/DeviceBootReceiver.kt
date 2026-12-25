@@ -1,4 +1,3 @@
-
 package com.nlp.digitox.receivers
 
 import android.content.BroadcastReceiver
@@ -14,91 +13,126 @@ import androidx.work.WorkManager
 import com.nlp.digitox.generics.ServiceBinder
 import com.nlp.digitox.helpers.AlarmTasksSchedulingHelper
 import com.nlp.digitox.helpers.KeepAliveHelper
+import com.nlp.digitox.helpers.device.DeviceOwnerHardening
 import com.nlp.digitox.helpers.device.NotificationHelper
+import com.nlp.digitox.helpers.device.PackageSuspender
 import com.nlp.digitox.helpers.device.TamperProtection
 import com.nlp.digitox.helpers.storage.SharedPrefsHelper
+import com.nlp.digitox.services.accessibility.AccessibilityHealer
 import com.nlp.digitox.services.tracking.DigitoxTrackerService
 import com.nlp.digitox.services.vpn.DigitoxVpnService
 import com.nlp.digitox.workers.FlutterBgExecutionWorker
 import com.nlp.digitox.workers.FlutterBgExecutionWorker.Companion.FLUTTER_TASK_ID
 
 /**
- * BroadcastReceiver that listens for device boot and package replacement events
- * to restart required services and reschedule any pending alarms.
+ * BroadcastReceiver that listens for device boot, OEM quick-boot, and package
+ * replacement events to restore protection, self-heal accessibility, reconcile
+ * Managed Mode suspensions, and restart required services/alarms.
+ *
+ * Every step runs inside its own [runStep] guard so a single failure (for
+ * example, Android 12+ refusing a background foreground-service start) never
+ * aborts the watchdog alarm, accessibility heal, suspension reconciliation, or
+ * expedited WorkManager fallback.
  */
 class DeviceBootReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "Digitox.DeviceBootReceiver"
+        private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
+        private const val ACTION_HTC_QUICKBOOT_POWERON = "com.htc.intent.action.QUICKBOOT_POWERON"
+
+        private val SUPPORTED_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            ACTION_QUICKBOOT_POWERON,
+            ACTION_HTC_QUICKBOOT_POWERON,
+        )
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            -> {
-                Log.d(
-                    TAG,
-                    "onReceive: Device reboot broadcast received, initializing necessary services and tasks."
-                )
+        val action = intent.action ?: return
+        if (action !in SUPPORTED_ACTIONS) return
 
-                try {
-                    // Drop the legacy Device Admin role (keeping the tamper
-                    // flag) before anything else reads it. This runs on
-                    // MY_PACKAGE_REPLACED, so an update migrates every install
-                    // even when the user never opens the app again — and
-                    // payment apps stop seeing an active admin immediately.
-                    TamperProtection.migrateLegacyAdmin(context.applicationContext)
+        val appContext = context.applicationContext
+        Log.d(TAG, "onReceive: action=$action — restoring services and protection")
 
-                    // Register channels before starting foreground services
-                    NotificationHelper.registerNotificationChannels(context.applicationContext)
+        // 1. Drop legacy Device Admin on normal installs (no-op when Device Owner).
+        runStep(appContext, "migrateLegacyAdmin") {
+            TamperProtection.migrateLegacyAdmin(appContext)
+        }
 
-                    // Reschedule midnight reset task
-                    AlarmTasksSchedulingHelper.scheduleMidnightResetTask(context, false)
+        // 2. Re-apply Managed Mode OS policies when provisioned as Device Owner.
+        runStep(appContext, "applyDeviceOwnerHardening") {
+            DeviceOwnerHardening.applyIfDeviceOwner(appContext)
+        }
 
-                    // *** DIRECTLY START FOREGROUND SERVICES ***
-                    // Start tracker service immediately as a persistent foreground service
-                    // This ensures app blocking and usage tracking resume right after boot
-                    // startForegroundService, not startService: the tracker is a
-                    // foreground service, and on Android 8+ a plain startService
-                    // throws IllegalStateException unless the app is in the
-                    // foreground — which it never is during a boot broadcast, so
-                    // the tracker silently failed to come back after a reboot.
-                    val trackerIntent = Intent(context.applicationContext, DigitoxTrackerService::class.java)
-                        .setAction(ServiceBinder.ACTION_START_DIGITOX_SERVICE)
-                    ContextCompat.startForegroundService(context.applicationContext, trackerIntent)
-                    Log.d(TAG, "onReceive: DigitoxTrackerService started on boot")
+        // 3. Self-heal Accessibility immediately (works even if tracker FGS start is deferred).
+        runStep(appContext, "healAccessibility") {
+            AccessibilityHealer.healIfLost(appContext)
+        }
 
-                    // Start VPN service immediately if internet blocking was enabled
-                    // (the service will restore its config from SharedPrefs)
-                    val blockedApps = SharedPrefsHelper.getSetInternetBlockedApps(context, null)
-                    if (blockedApps.isNotEmpty()) {
-                        val vpnIntent = Intent(context.applicationContext, DigitoxVpnService::class.java)
-                            .setAction(ServiceBinder.ACTION_START_DIGITOX_SERVICE)
-                        ContextCompat.startForegroundService(context.applicationContext, vpnIntent)
-                        Log.d(TAG, "onReceive: DigitoxVpnService started on boot")
-                    }
+        // 4. Register channels before starting foreground services.
+        runStep(appContext, "registerNotificationChannels") {
+            NotificationHelper.registerNotificationChannels(appContext)
+        }
 
-                    // Schedule periodic keep-alive alarm to restart services if killed
-                    // This is the primary defense against OEM/Android background kill
-                    KeepAliveHelper.scheduleKeepAlive(context)
+        // 5. Reschedule midnight reset task.
+        runStep(appContext, "scheduleMidnightReset") {
+            AlarmTasksSchedulingHelper.scheduleMidnightResetTask(appContext, false)
+        }
 
-                    // Queue a one-time work request to execute BootWorker tasks
-                    // This initializes Flutter-side services (database, notifications, etc.)
-                    WorkManager.getInstance(context).enqueueUniqueWork(
-                        TAG, ExistingWorkPolicy.KEEP,
-                        OneTimeWorkRequest
-                            .Builder(FlutterBgExecutionWorker::class.java)
-                            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                            .setInputData(
-                                Data.Builder().putString(FLUTTER_TASK_ID, "onBootOrAppUpdate")
-                                    .build()
-                            ).build()
-                    )
-                } catch (e: Exception) {
-                    SharedPrefsHelper.insertCrashLogToPrefs(context, e)
-                    Log.e(TAG, "onReceive: Something went wrong!", e)
-                }
+        // 6. Reconcile Managed Mode OS-suspended packages against persisted restrictions.
+        runStep(appContext, "reconcileSuspensions") {
+            PackageSuspender.reconcileOnBoot(appContext)
+        }
+
+        // 7. Start tracker foreground service (isolated so an FGS denial never skips steps 8-10).
+        runStep(appContext, "startTrackerService") {
+            val trackerIntent = Intent(appContext, DigitoxTrackerService::class.java)
+                .setAction(ServiceBinder.ACTION_START_DIGITOX_SERVICE)
+            ContextCompat.startForegroundService(appContext, trackerIntent)
+            Log.d(TAG, "onReceive: DigitoxTrackerService started")
+        }
+
+        // 8. Start VPN foreground service immediately if internet blocking is configured.
+        runStep(appContext, "startVpnService") {
+            val blockedApps = SharedPrefsHelper.getSetInternetBlockedApps(appContext, null)
+            if (blockedApps.isNotEmpty()) {
+                val vpnIntent = Intent(appContext, DigitoxVpnService::class.java)
+                    .setAction(ServiceBinder.ACTION_START_DIGITOX_SERVICE)
+                ContextCompat.startForegroundService(appContext, vpnIntent)
+                Log.d(TAG, "onReceive: DigitoxVpnService started")
             }
+        }
+
+        // 9. Always arm the periodic keep-alive alarm and WorkManager chain.
+        runStep(appContext, "scheduleKeepAlive") {
+            KeepAliveHelper.scheduleKeepAlive(appContext)
+        }
+
+        // 10. Always queue the expedited Flutter boot worker (also acts as FGS fallback).
+        runStep(appContext, "enqueueBootWorker") {
+            WorkManager.getInstance(appContext).enqueueUniqueWork(
+                TAG,
+                ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequest
+                    .Builder(FlutterBgExecutionWorker::class.java)
+                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                    .setInputData(
+                        Data.Builder()
+                            .putString(FLUTTER_TASK_ID, "onBootOrAppUpdate")
+                            .build(),
+                    )
+                    .build(),
+            )
+        }
+    }
+
+    private fun runStep(context: Context, name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            SharedPrefsHelper.insertCrashLogToPrefs(context, e)
+            Log.e(TAG, "onReceive: step '$name' failed", e)
         }
     }
 }

@@ -34,6 +34,37 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
+    }
+
+    // Read ONLY client-safe keys from the gitignored root `.env` at build time
+    // so plain `flutter run` / Android Studio works without needing
+    // `--dart-define-from-file=.env`, while keeping server-only credentials
+    // (CLOUDINARY_API_SECRET, CLOUDINARY_ROOT_API_SECRET, etc.) out of the APK.
+    val envMap = mutableMapOf<String, String>()
+    val rootEnvFile = rootProject.file("../.env")
+    if (rootEnvFile.exists()) {
+        rootEnvFile.forEachLine { rawLine ->
+            val line = rawLine.trim()
+            if (line.isNotEmpty() && !line.startsWith("#") && line.contains("=")) {
+                val idx = line.indexOf('=')
+                val key = line.substring(0, idx).trim()
+                val value = line.substring(idx + 1).trim().trim('"', '\'')
+                envMap[key] = value
+            }
+        }
+    }
+    fun envField(key: String): String {
+        val escaped = (envMap[key] ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
+        return "\"$escaped\""
+    }
+    defaultConfig {
+        buildConfigField("String", "GROQ_API_KEY", envField("GROQ_API_KEY"))
+        buildConfigField("String", "GEMINI_API_KEY", envField("GEMINI_API_KEY"))
+        buildConfigField("String", "CLOUDINARY_CLOUD_NAME", envField("CLOUDINARY_CLOUD_NAME"))
+        buildConfigField("String", "CLOUDINARY_UPLOAD_PRESET", envField("CLOUDINARY_UPLOAD_PRESET"))
+        buildConfigField("String", "CLOUDINARY_CLEANUP_WEBHOOK_URL", envField("CLOUDINARY_CLEANUP_WEBHOOK_URL"))
+        buildConfigField("String", "SESSION_COMPLETE_WEBHOOK_URL", envField("SESSION_COMPLETE_WEBHOOK_URL"))
     }
 
     // Release signing — credentials come from android/key.properties,

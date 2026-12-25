@@ -500,6 +500,9 @@ class DigitoxAccessibilityService : AccessibilityService(), OnSharedPreferenceCh
 
     override fun onUnbind(intent: Intent?): Boolean {
         isConnected = false
+        // Resume UsageStats fallback immediately when unbound without destroy,
+        // otherwise BOTH Accessibility and manual polling would stop together.
+        runCatching { trackingManager.startManualTracking() }
         return super.onUnbind(intent)
     }
 

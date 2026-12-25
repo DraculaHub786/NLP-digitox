@@ -150,11 +150,11 @@ abstract class AppLocalizations {
     Locale('zh')
   ];
 
-  /// No description provided for @mindful_tagline.
+  /// No description provided for @nlp_digitox_tagline.
   ///
   /// In en, this message translates to:
   /// **'Focus on what truly Matters'**
-  String get mindful_tagline;
+  String get nlp_digitox_tagline;
 
   /// No description provided for @unlock_button_label.
   ///
@@ -825,7 +825,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboarding_page_welcome_info.
   ///
   /// In en, this message translates to:
-  /// **'Take control of your digital life and build healthier screen habits. NLP digitox helps you stay focused, minimize distractions, and make mindful choices every day.'**
+  /// **'Take control of your digital life and build healthier screen habits. NLP digitox helps you stay focused, minimize distractions, and make intentional choices every day.'**
   String get onboarding_page_welcome_info;
 
   /// No description provided for @onboarding_page_statistics_title.
@@ -2531,18 +2531,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use pure black color for the dark theme.'**
   String get amoled_dark_tile_subtitle;
-
-  /// No description provided for @dynamic_colors_tile_title.
-  ///
-  /// In en, this message translates to:
-  /// **'Dynamic colors'**
-  String get dynamic_colors_tile_title;
-
-  /// No description provided for @dynamic_colors_tile_subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Use device colors if supported.'**
-  String get dynamic_colors_tile_subtitle;
 
   /// No description provided for @defaults_heading.
   ///

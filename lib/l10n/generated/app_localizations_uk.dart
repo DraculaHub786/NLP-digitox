@@ -9,7 +9,8 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Сфокусуйтесь на тому, що дійсно має значення';
+  String get nlp_digitox_tagline =>
+      'Сфокусуйтесь на тому, що дійсно має значення';
 
   @override
   String get unlock_button_label => 'Розблокування';
@@ -1460,13 +1461,6 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Використовувати чистий чорний колір для темної теми.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Динамічні кольори';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Використовувати кольори пристрою, якщо це підтримується.';
 
   @override
   String get defaults_heading => 'Типові';

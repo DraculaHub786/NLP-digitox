@@ -9,7 +9,7 @@ class AppLocalizationsAf extends AppLocalizations {
   AppLocalizationsAf([String locale = 'af']) : super(locale);
 
   @override
-  String get mindful_tagline => 'Fokus op wat regtig saak maak';
+  String get nlp_digitox_tagline => 'Fokus op wat regtig saak maak';
 
   @override
   String get unlock_button_label => 'Ontsluit';
@@ -1446,13 +1446,6 @@ class AppLocalizationsAf extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Gebruik suiwer swart kleur vir die donker tema.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Dinamiese kleure';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Gebruik toestelkleure indien ondersteun.';
 
   @override
   String get defaults_heading => 'Verstek';

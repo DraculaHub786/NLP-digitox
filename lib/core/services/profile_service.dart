@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:nlp_digitox/config/api_keys.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
@@ -36,10 +37,10 @@ String _cfg(String key) {
   if (compileTime.isNotEmpty) return compileTime;
 
   try {
-    return dotenv.env[key] ?? '';
-  } catch (_) {
-    return '';
-  }
+    final envVal = dotenv.env[key] ?? '';
+    if (envVal.isNotEmpty) return envVal;
+  } catch (_) {}
+  return ApiKeys.nativeDefault(key);
 }
 
 /// Reads/writes the user's profile picture.

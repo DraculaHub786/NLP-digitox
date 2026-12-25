@@ -46,6 +46,7 @@ object NudgeEngine {
     private var cachedUsageAt = 0L
     private var cachedUsageSec = 0L
     private var cachedTopApp = "your phone"
+    private var cachedTopPkg = ""
 
     /**
      * Evaluates the current state and posts at most one scheduled nudge.
@@ -105,6 +106,7 @@ object NudgeEngine {
             ratio = ratio,
             usedMinutes = (usage?.totalSec ?: 0L).div(60L).toInt(),
             topAppLabel = usage?.topAppLabel ?: "your phone",
+            topAppPackage = usage?.topAppPackage ?: "",
             shortsMinutes = (shortsMs / 60_000L).toInt(),
             points = 0,
             streakDays = config.streakDays,
@@ -161,6 +163,7 @@ object NudgeEngine {
             ratio = ratio,
             usedMinutes = (usage?.totalSec ?: 0L).div(60L).toInt(),
             topAppLabel = usage?.topAppLabel ?: "your phone",
+            topAppPackage = usage?.topAppPackage ?: "",
             shortsMinutes = (shortsMs / 60_000L).toInt(),
             points = points,
             streakDays = streakDays.coerceAtLeast(config.streakDays),
@@ -183,6 +186,7 @@ object NudgeEngine {
         ratio: Double,
         usedMinutes: Int,
         topAppLabel: String,
+        topAppPackage: String = "",
         shortsMinutes: Int,
         points: Int,
         streakDays: Int,
@@ -216,17 +220,37 @@ object NudgeEngine {
             selected
         }
 
-        val line = NudgeStore.pick(context, trigger, tone, state.recentLineIds)
-            ?: NudgeFallback.compose(trigger, tone)
+        val hour = hourOf(now)
+        val signal = NudgeSituationMatcher.ContextSignal(
+            trigger = trigger,
+            tone = tone,
+            hour = hour,
+            ratio = ratio,
+            topAppLabel = topAppLabel,
+            topAppPackage = topAppPackage,
+            shortsMinutes = shortsMinutes,
+            streakDays = streakDays,
+            points = points,
+            recentLineIds = state.recentLineIds,
+        )
+
+        // Prefer the exact NLP-matched Bollywood meme card from our 18-sticker
+        // deck when available; fall back to the LLM bank for fresh custom copy
+        // that matches the exact trigger + tone and wasn't shown recently.
+        val llmLine = NudgeStore.pick(context, trigger, tone, state.recentLineIds)
+            ?.takeIf { it.trigger == trigger && it.tone == tone && it.id !in state.recentLineIds }
+        val line = llmLine ?: NudgeSituationMatcher.pick(signal)
 
         val numbers = NudgeNumbers(
-            pctOfGoal = (ratio * 100).toInt().coerceAtLeast(0),
+            pctOfGoal = (ratio * 100).toInt().coerceIn(0, 100),
             usedMinutes = usedMinutes,
             goalHours = config.goalSec / 3600.0,
             topAppLabel = topAppLabel,
             shortsMinutes = shortsMinutes,
             points = points,
             streakDays = streakDays,
+            timeOfDay = signal.timeBucket.label,
+            appCategory = signal.appCategory.label,
         )
 
         val filled = NudgeText.fill(line, numbers)
@@ -298,11 +322,14 @@ object NudgeEngine {
         streakDays: Int,
         fired: Set<String>,
     ): NudgeTrigger? = listOf(
-        NudgeTrigger.USAGE_130 to (hasGoal && ratio >= 1.3),
+        // Trigger the penalty/roast follow-up once usage passes 115% of the
+        // user's daily goal (displayed capped at 100%, never "130%").
+        NudgeTrigger.USAGE_130 to (hasGoal && ratio >= 1.15),
         NudgeTrigger.USAGE_100 to (hasGoal && ratio >= 1.0),
         NudgeTrigger.USAGE_80 to (hasGoal && ratio >= 0.8),
         NudgeTrigger.USAGE_50 to (hasGoal && ratio >= 0.5),
         NudgeTrigger.SHORTS_BINGE to (shortsMs >= NudgeTrigger.SHORTS_BINGE_THRESHOLD_MS),
+        NudgeTrigger.LATE_NIGHT_SCROLL to ((hour >= 22 || hour <= 4) && (ratio >= 0.4 || shortsMs >= 10 * 60 * 1000L)),
         // "Under goal" only means something when a goal actually exists.
         NudgeTrigger.EVENING_WIN to (hasGoal && hour >= 20 && ratio < 1.0),
         // Late in the day with a real streak and a heavy day: about to be lost.
@@ -311,7 +338,11 @@ object NudgeEngine {
         NudgeTrigger.MORNING to (hour in 7..10),
     ).firstOrNull { (trigger, hit) -> hit && trigger.wire !in fired }?.first
 
-    private data class Usage(val totalSec: Long, val topAppLabel: String)
+    private data class Usage(
+        val totalSec: Long,
+        val topAppLabel: String,
+        val topAppPackage: String = "",
+    )
 
     /**
      * Today's total screen time and the app that ate the most of it.
@@ -325,7 +356,7 @@ object NudgeEngine {
      */
     private fun readUsage(context: Context, now: Long): Usage? {
         if (cachedUsageAt > 0L && now - cachedUsageAt < USAGE_CACHE_MS) {
-            return Usage(cachedUsageSec, cachedTopApp)
+            return Usage(cachedUsageSec, cachedTopApp, cachedTopPkg)
         }
 
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
@@ -340,13 +371,14 @@ object NudgeEngine {
         if (perApp.isEmpty()) return null
 
         val totalSec = perApp.values.sum()
-        val label = perApp.maxByOrNull { it.value }?.key?.let { appLabel(context, it) }
-            ?: "your phone"
+        val topPkg = perApp.maxByOrNull { it.value }?.key ?: ""
+        val label = if (topPkg.isNotEmpty()) appLabel(context, topPkg) else "your phone"
 
         cachedUsageAt = now
         cachedUsageSec = totalSec
         cachedTopApp = label
-        return Usage(totalSec, label)
+        cachedTopPkg = topPkg
+        return Usage(totalSec, label, topPkg)
     }
 
     /** Human-readable app name, or the package itself when it is no longer installed. */

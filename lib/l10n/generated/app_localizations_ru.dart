@@ -9,7 +9,7 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
-  String get mindful_tagline =>
+  String get nlp_digitox_tagline =>
       'Сосредоточьтесь на том, что действительно важно';
 
   @override
@@ -1462,13 +1462,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get amoled_dark_tile_subtitle =>
       'Используйте чистый черный цвет для темной темы.';
-
-  @override
-  String get dynamic_colors_tile_title => 'Динамические цвета';
-
-  @override
-  String get dynamic_colors_tile_subtitle =>
-      'Используйте цвета устройства, если они поддерживаются.';
 
   @override
   String get defaults_heading => 'По умолчанию';

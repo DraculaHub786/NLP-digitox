@@ -33,224 +33,186 @@ class SliverAIAnalysis extends ConsumerWidget {
           ),
         ),
 
-        // Sentiment Analysis and Recommendations Row
+        // Sentiment Analysis and Recommendations
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
             child: sentimentAsync.when(
               data: (sentimentData) => recommendationsAsync.when(
-                data: (recommendations) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                data: (recommendations) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Left half - Sentiment Analysis
-                    Expanded(
-                      child: SurfaceCard(
-                        padding: EdgeInsets.zero,
-                        elevation: 1,
-                        child: SizedBox(
-                          height: 220,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      FluentIcons.brain_circuit_20_regular,
-                                      size: 14,
-                                      color: colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    StyledText(
-                                      'Sentiment',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    const Spacer(),
-                                    // Refresh button
-                                    InkWell(
-                                      onTap: () async {
-                                        AISentimentService.instance
-                                            .clearSentimentCache();
-                                        ref.invalidate(aiSentimentProvider);
-                                        ref.invalidate(aiRecommendationsProvider);
-                                        debugPrint(
-                                            '🔄 Manually refreshed sentiment analysis');
-                                      },
-                                      child: Icon(
-                                        FluentIcons.arrow_clockwise_20_regular,
-                                        size: 14,
-                                        color: colorScheme.primary
-                                            .withValues(alpha: 0.7),
-                                      ),
-                                    ),
-                                  ],
+                    // Sentiment Analysis
+                    SurfaceCard(
+                      padding: const EdgeInsets.all(14),
+                      elevation: 1,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                FluentIcons.brain_circuit_20_regular,
+                                size: 15,
+                                color: colorScheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              const StyledText(
+                                'Sentiment',
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              const Spacer(),
+                              // Refresh button
+                              InkWell(
+                                onTap: () async {
+                                  AISentimentService.instance
+                                      .clearSentimentCache();
+                                  ref.invalidate(aiSentimentProvider);
+                                  ref.invalidate(aiRecommendationsProvider);
+                                  debugPrint(
+                                      '🔄 Manually refreshed sentiment analysis');
+                                },
+                                child: Icon(
+                                  FluentIcons.arrow_clockwise_20_regular,
+                                  size: 15,
+                                  color: colorScheme.primary
+                                      .withValues(alpha: 0.7),
                                 ),
-                                const SizedBox(height: 12),
-                                Expanded(
-                                  child: Column(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    children: sentimentData.entries.map(
-                                        (entry) {
-                                      Color sentimentColor;
-                                      IconData sentimentIcon;
-                                      switch (entry.key) {
-                                        case 'Positive':
-                                          sentimentColor =
-                                              AccentPalette.trendGood;
-                                          sentimentIcon = FluentIcons
-                                              .emoji_smile_slight_20_filled;
-                                          break;
-                                        case 'Neutral':
-                                          sentimentColor =
-                                              DesignPalette.gold;
-                                          sentimentIcon =
-                                              FluentIcons.emoji_meh_20_filled;
-                                          break;
-                                        case 'Negative':
-                                          sentimentColor =
-                                              AccentPalette.trendBad;
-                                          sentimentIcon =
-                                              FluentIcons.emoji_sad_20_filled;
-                                          break;
-                                        case 'Anxious':
-                                          sentimentColor = DesignPalette.terra;
-                                          sentimentIcon =
-                                              FluentIcons.brain_20_filled;
-                                          break;
-                                        case 'Focused':
-                                          sentimentColor = DesignPalette.fernDeep;
-                                          sentimentIcon =
-                                              FluentIcons.target_20_filled;
-                                          break;
-                                        default:
-                                          sentimentColor =
-                                              colorScheme.onSurfaceVariant;
-                                          sentimentIcon =
-                                              FluentIcons.circle_20_filled;
-                                      }
-
-                                      return Row(
-                                        children: [
-                                          Flexible(
-                                            flex: 0,
-                                            child: Icon(
-                                              sentimentIcon,
-                                              size: 12,
-                                              color: sentimentColor,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Expanded(
-                                            flex: 1,
-                                            child: StyledText(
-                                              entry.key,
-                                              fontSize: 12,
-                                              overflow: TextOverflow.ellipsis,
-                                              maxLines: 1,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Flexible(
-                                            flex: 0,
-                                            child: FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: StyledText(
-                                                '${entry.value.toStringAsFixed(0)}%',
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: sentimentColor,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      );
-                                    }).toList(),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ),
+                          const SizedBox(height: 12),
+                          ...sentimentData.entries.indexed.map((item) {
+                            final (idx, entry) = item;
+                            final isLast = idx == sentimentData.length - 1;
+                            Color sentimentColor;
+                            IconData sentimentIcon;
+                            switch (entry.key) {
+                              case 'Positive':
+                                sentimentColor = AccentPalette.trendGood;
+                                sentimentIcon =
+                                    FluentIcons.emoji_smile_slight_20_filled;
+                                break;
+                              case 'Neutral':
+                                sentimentColor = DesignPalette.gold;
+                                sentimentIcon = FluentIcons.emoji_meh_20_filled;
+                                break;
+                              case 'Negative':
+                                sentimentColor = AccentPalette.trendBad;
+                                sentimentIcon = FluentIcons.emoji_sad_20_filled;
+                                break;
+                              case 'Anxious':
+                                sentimentColor = DesignPalette.terra;
+                                sentimentIcon = FluentIcons.brain_20_filled;
+                                break;
+                              case 'Focused':
+                                sentimentColor = DesignPalette.fernDeep;
+                                sentimentIcon = FluentIcons.target_20_filled;
+                                break;
+                              default:
+                                sentimentColor = colorScheme.onSurfaceVariant;
+                                sentimentIcon = FluentIcons.circle_20_filled;
+                            }
+
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: isLast ? 0 : 8),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    sentimentIcon,
+                                    size: 13,
+                                    color: sentimentColor,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: StyledText(
+                                      entry.key,
+                                      fontSize: 12,
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  StyledText(
+                                    '${entry.value.toStringAsFixed(0)}%',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: sentimentColor,
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(height: 12),
 
-                    // Right half - Recommendations
-                    Expanded(
-                      child: SurfaceCard(
-                        padding: EdgeInsets.zero,
-                        elevation: 1,
-                        child: SizedBox(
-                          height: 220,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Row(
+                    // Recommendations (full width, unconstrained height so tips never truncate)
+                    SurfaceCard(
+                      padding: const EdgeInsets.all(14),
+                      elevation: 1,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                FluentIcons.lightbulb_20_regular,
+                                size: 15,
+                                color: colorScheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              const Flexible(
+                                child: StyledText(
+                                  'Tips',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          if (recommendations.isEmpty)
+                            StyledText(
+                              'No tips available yet.',
+                              fontSize: 12,
+                              color:
+                                  colorScheme.onSurface.withValues(alpha: 0.6),
+                            )
+                          else
+                            for (var i = 0; i < recommendations.length; i++)
+                              Padding(
+                                padding: EdgeInsets.only(
+                                  bottom:
+                                      i == recommendations.length - 1 ? 0 : 10,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      FluentIcons.lightbulb_20_regular,
-                                      size: 14,
-                                      color: colorScheme.primary,
+                                    Container(
+                                      margin: const EdgeInsets.only(top: 6),
+                                      width: 5,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.primary,
+                                        shape: BoxShape.circle,
+                                      ),
                                     ),
-                                    const SizedBox(width: 4),
-                                    Flexible(
+                                    const SizedBox(width: 8),
+                                    Expanded(
                                       child: StyledText(
-                                        'Tips',
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        overflow: TextOverflow.ellipsis,
+                                        recommendations[i],
+                                        fontSize: 12.5,
+                                        height: 1.4,
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 10),
-                                Expanded(
-                                  child: ListView.builder(
-                                    physics: const BouncingScrollPhysics(),
-                                    padding: EdgeInsets.zero,
-                                    itemCount: recommendations.length,
-                                    itemBuilder: (context, index) {
-                                      return Padding(
-                                        padding: const EdgeInsets.only(bottom: 8),
-                                        child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Container(
-                                              margin:
-                                                  const EdgeInsets.only(top: 5),
-                                              width: 5,
-                                              height: 5,
-                                              decoration: BoxDecoration(
-                                                color: colorScheme.primary,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Expanded(
-                                              child: StyledText(
-                                                recommendations[index],
-                                                fontSize: 11,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                              ),
+                        ],
                       ),
                     ),
                   ],
@@ -321,35 +283,32 @@ class SliverAIAnalysis extends ConsumerWidget {
   }
 
   Widget _buildLoadingState(ColorScheme colorScheme) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: SurfaceCard(
-            padding: EdgeInsets.zero,
-            elevation: 1,
-            child: SizedBox(
-              height: 220,
-              child: Center(
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: colorScheme.primary,
-                ),
+        SurfaceCard(
+          padding: EdgeInsets.zero,
+          elevation: 1,
+          child: SizedBox(
+            height: 150,
+            child: Center(
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colorScheme.primary,
               ),
             ),
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: SurfaceCard(
-            padding: EdgeInsets.zero,
-            elevation: 1,
-            child: SizedBox(
-              height: 220,
-              child: Center(
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: colorScheme.primary,
-                ),
+        const SizedBox(height: 12),
+        SurfaceCard(
+          padding: EdgeInsets.zero,
+          elevation: 1,
+          child: SizedBox(
+            height: 120,
+            child: Center(
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colorScheme.primary,
               ),
             ),
           ),

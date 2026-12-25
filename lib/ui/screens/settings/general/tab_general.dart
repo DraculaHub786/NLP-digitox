@@ -1,6 +1,7 @@
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nlp_digitox/config/api_keys.dart';
 import 'package:nlp_digitox/config/app_themes.dart';
 import 'package:nlp_digitox/config/design_tokens.dart';
 import 'package:nlp_digitox/core/enums/app_theme_mode.dart';
@@ -115,18 +116,6 @@ class TabGeneral extends ConsumerWidget {
                     value: digitoxSettings.useAmoledDark,
                     onChanged: (_) =>
                         ref.read(digitoxSettingsProvider.notifier).switchAmoledDark(),
-                  ),
-                  8.vBox,
-
-                  /// Dynamic colors
-                  ModernSettingsTile(
-                    title: context.locale.dynamic_colors_tile_title,
-                    subtitle: context.locale.dynamic_colors_tile_subtitle,
-                    icon: FluentIcons.color_20_regular,
-                    iconColor: colorScheme.tertiary,
-                    value: digitoxSettings.useDynamicColors,
-                    onChanged: (_) =>
-                        ref.read(digitoxSettingsProvider.notifier).switchDynamicColor(),
                   ),
                 ],
               ),
@@ -416,26 +405,27 @@ class TabGeneral extends ConsumerWidget {
           ),
         ),
 
-        /// Background health — the honest answer to "why does tracking keep
-        /// stopping?". Each warning on the card carries its own fix button, and
-        /// the gaps it reports are the ones the watchdog actually recorded.
-        12.vSliverBox,
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ModernSectionHeader(
-              title: 'Background health',
-              subtitle: 'Why tracking can stop, and how to fix it',
+        /// Background health — shown only when built with
+        /// `--dart-define-from-file=.env`, hidden on plain `flutter run`.
+        if (ApiKeys.hasEnvDartDefine) ...[
+          12.vSliverBox,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: ModernSectionHeader(
+                title: 'Background health',
+                subtitle: 'Why tracking can stop, and how to fix it',
+              ),
             ),
           ),
-        ),
 
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: const BackgroundHealthCard(),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: const BackgroundHealthCard(),
+            ),
           ),
-        ),
+        ],
 
         const SliverTabsBottomPadding(),
       ],
