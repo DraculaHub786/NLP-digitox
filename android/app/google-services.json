@@ -67,6 +67,14 @@
           }
         },
         {
+          "client_id": "712530453720-qvn40ejjs2vlctcokcn1h0dbud3ic59k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nlp.digitox",
+            "certificate_hash": "70370168f55bdb69c52c7f71d2f4e941e20c4c96"
+          }
+        },
+        {
           "client_id": "712530453720-nfjobfoc7d248u163q732598b7ee8kbk.apps.googleusercontent.com",
           "client_type": 3
         }
